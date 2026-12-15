@@ -55,8 +55,8 @@ classdef HarnessTest < matlab.unittest.TestCase
         end
 
         function mirroredInitialAngle(tc)
-            a = run_simulation(sim_config("linear"));
-            cfg = sim_config("linear");
+            a = run_simulation(lecture_cfg(1, 0.1, 1, 20));
+            cfg = lecture_cfg(1, 0.1, 1, 20);
             cfg.plant.x0(3) = -0.1;
             b = run_simulation(cfg);
             tc.verifyEqual(a.angle(1), 0.1, 'AbsTol', 1e-12);
@@ -67,7 +67,7 @@ classdef HarnessTest < matlab.unittest.TestCase
         function largeInitialAngleSaturates(tc)
             % 1.8 rad is beyond the error universe of +-pi/2, so only
             % "error is neglarge" fires and the output is the poslarge centre.
-            cfg = sim_config("linear");
+            cfg = lecture_cfg(1, 0.1, 1, 20);
             cfg.plant.x0(3) = 1.8;
             cfg.sim.t_stop = 0.05;
             r = run_simulation(cfg);
@@ -115,6 +115,78 @@ classdef HarnessTest < matlab.unittest.TestCase
             X = [E(:) D(:)];
             tc.verifyEqual(evalfis(used, X, opt), evalfis(ref, X, opt), 'AbsTol', 1e-9);
         end
+
+        function openLoopFalls(tc)
+            cfg = sim_config("linear");
+            cfg.controller.name = "open_loop";
+            cfg.plant.x0 = zeros(4, 1);
+            cfg.sim.t_stop = 10;
+            r = run_simulation(cfg);
+            tc.verifyTrue(r.fallen);
+            tc.verifyLessThan(r.t(end), 10);
+            tc.verifyGreaterThan(abs(r.angle(end)), pi/2);
+            after = r.t > cfg.reference.step_time;
+            tc.verifyEqual(r.u_cmd(after), cfg.reference.amplitude*ones(nnz(after), 1), 'AbsTol', 1e-12);
+            % A force to the right accelerates the cart under the rod, so the rod tips left.
+            tc.verifyLessThan(r.angle(end), 0);
+        end
+
+        function posRefFollowsConfig(tc)
+            cfg = sim_config("linear");
+            cfg.reference.step_time = 0.5;
+            cfg.reference.amplitude = 0.3;
+            cfg.sim.t_stop = 1;
+            r = run_simulation(cfg);
+            before = r.t < 0.5;
+            after = r.t > 0.5;
+            tc.verifyEqual(r.pos_ref(before), zeros(nnz(before), 1));
+            tc.verifyEqual(r.pos_ref(after), 0.3*ones(nnz(after), 1));
+        end
+
+        function monitorStopsOnTrackLimit(tc)
+            cfg = lecture_cfg(1, 0.1, 1, Inf);
+            cfg.monitor.track_limit = 0.01;
+            r = run_simulation(cfg);
+            tc.verifyTrue(r.fallen);
+            tc.verifyLessThan(r.t(end), cfg.sim.t_stop);
+        end
+
+        function lectureRunNotFallen(tc)
+            cfg = lecture_cfg(1, 0.1, 1, Inf);
+            r = run_simulation(cfg);
+            tc.verifyFalse(r.fallen);
+            tc.verifyEqual(r.t(end), cfg.sim.t_stop, 'AbsTol', 1e-9);
+        end
+
+        function zeroCrossingDisabled(tc)
+            load_system('pendulum_sim');
+            tc.verifyEqual(get_param('pendulum_sim', 'ZeroCrossControl'), 'DisableAll');
+        end
+
+        function scopesPresent(tc)
+            load_system('pendulum_sim');
+            names = get_param(find_system('pendulum_sim', 'SearchDepth', 1, 'BlockType', 'Scope'), 'Name');
+            tc.verifyEqual(sort(string(names)), ["angle"; "force"; "position"; "push"]);
+        end
+
+        function unknownReferenceFieldRejected(tc)
+            cfg = sim_config("linear");
+            cfg.reference.amplitud = 1;
+            try
+                run_simulation(cfg);
+                tc.verifyFail('No error was raised.');
+            catch err
+                tc.verifyEqual(err.identifier, 'pendulum:unknownField');
+                tc.verifySubstring(err.message, 'reference.amplitud');
+            end
+        end
+
+        function variableSetComplete(tc)
+            names = sort(string(fieldnames(model_variables(sim_config("linear")))));
+            expected = ["PLANT"; "CONTROLLER"; "plant_prm"; "x0"; "ctrl"; "ctrl_outer"; ...
+                "fis_inner"; "fis_outer"; "act"; "dist_signal"; "ref_step"; "mon"];
+            tc.verifyEqual(names, sort(expected));
+        end
     end
 end
 
@@ -131,6 +203,9 @@ end
 
 function cfg = lecture_cfg(g0, g1, h, limit)
 cfg = sim_config("linear");
+cfg.controller.name = "fuzzy_angle";
+cfg.plant.x0 = [0; 0; 0.1; 0];
+cfg.sim.t_stop = 3;
 cfg.controller.g0 = g0;
 cfg.controller.g1 = g1;
 cfg.controller.h = h;

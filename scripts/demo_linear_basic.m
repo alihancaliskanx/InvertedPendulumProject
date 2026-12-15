@@ -11,6 +11,9 @@ layout = tiledlayout(fig, 2, 3, 'TileSpacing', 'compact');
 summary = table();
 for k = 1:size(cases, 1)
     cfg = sim_config("linear");
+    cfg.controller.name = "fuzzy_angle";
+    cfg.plant.x0 = [0; 0; 0.1; 0];
+    cfg.sim.t_stop = 3;
     cfg.controller.g0 = cases(k, 1);
     cfg.controller.g1 = cases(k, 2);
     cfg.controller.h = cases(k, 3);
@@ -37,6 +40,8 @@ close(fig);
 disp(summary);
 
 cfg = sim_config("linear");
+cfg.controller.name = "fuzzy_angle";
+cfg.plant.x0 = [0; 0; 0.1; 0];
 cfg.controller.g0 = 2;
 cfg.controller.h = 5;
 cfg.disturbance.pushes = [1.5 2 0.1];
