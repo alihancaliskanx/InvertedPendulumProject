@@ -53,6 +53,31 @@ classdef StepMetricsTest < matlab.unittest.TestCase
             tc.verifyEqual(neg.settling_time, pos.settling_time, 'AbsTol', 1e-9);
         end
 
+        function sustainedOscillationNotSettled(tc)
+            r = double(tc.t >= 1);
+            y = r.*(1 + 0.1*sin(2*pi*(tc.t - 1)));
+            m = step_metrics(tc.t, y, r, false);
+            tc.verifyTrue(isnan(m.settling_time));
+        end
+
+        function zeroResponse(tc)
+            r = double(tc.t >= 1);
+            m = step_metrics(tc.t, zeros(size(tc.t)), r, false);
+            tc.verifyTrue(all(isnan([m.overshoot m.rise_time m.settling_time])));
+            tc.verifyEqual(m.ess, 1);
+        end
+
+        function wrongSideResponse(tc)
+            [y, r] = first_order(tc.t, 1);
+            m = step_metrics(tc.t, -0.5*y, r, false);
+            tc.verifyTrue(all(isnan([m.overshoot m.rise_time m.settling_time])));
+        end
+
+        function noStepRaisesError(tc)
+            z = zeros(size(tc.t));
+            tc.verifyError(@() step_metrics(tc.t, z, z, false), 'pendulum:noStep');
+        end
+
         function fallenIsUnstable(tc)
             [y, r] = first_order(tc.t, 1);
             m = step_metrics(tc.t, y, r, true);

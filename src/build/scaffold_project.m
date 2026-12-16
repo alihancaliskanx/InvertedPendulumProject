@@ -33,7 +33,9 @@ modules = {
     'reference', @make_reference
     'open_loop', @make_open_loop
     'monitor', @make_monitor
-    'fuzzy_cascade', @make_fuzzy_cascade
+    'fuzzy_cascade', @(sys) make_cascade(sys, "fuzzy")
+    'pid_cascade', @(sys) make_cascade(sys, "pid")
+    'lut_cascade', @(sys) make_cascade(sys, "lut")
     };
 for k = 1:size(modules, 1)
     file = fullfile(module_dir, [modules{k, 1} '.slx']);
@@ -120,9 +122,10 @@ connect(sys, {
     });
 end
 
-function make_fuzzy_cascade(sys)
-% Outer loop: position error and its change give the angle reference. Inner
-% loop: the Lecture 9 controller tracks that reference.
+function make_cascade(sys, law)
+% Outer loop: the position error and its change give the angle reference.
+% Inner loop: the angle error and its change give the force command. The
+% cascades differ only in the law that maps each error pair to its output.
 add_block('simulink/Ports & Subsystems/In1', [sys '/state']);
 add_block('simulink/Ports & Subsystems/In1', [sys '/pos_ref']);
 selector = {'IndexOptions', 'Index vector (dialog)', 'InputPortWidth', '4'};
@@ -130,57 +133,105 @@ names = {'pos', 'pos_dot', 'angle', 'angle_dot'};
 for k = 1:4
     add_block('simulink/Signal Routing/Selector', [sys '/' names{k}], selector{:}, 'Indices', num2str(k));
 end
-load_system('fuzblock');
-flc = find_system('fuzblock', 'SearchDepth', 1, 'Regexp', 'on', 'Name', '^Fuzzy Logic\s+Controller$');
-
 add_block('simulink/Math Operations/Sum', [sys '/position_error'], 'Inputs', '+-');
 add_block('simulink/Math Operations/Gain', [sys '/change_in_position_error'], 'Gain', '-1');
-add_block('simulink/Math Operations/Gain', [sys '/outer_g0'], 'Gain', 'ctrl_outer.g0');
-add_block('simulink/Math Operations/Gain', [sys '/outer_g1'], 'Gain', 'ctrl_outer.g1');
-add_block('simulink/Signal Routing/Mux', [sys '/outer_inputs'], 'Inputs', '2');
-add_block(flc{1}, [sys '/outer_controller'], 'FIS', 'fis_outer', 'OutOfRangeInputValueMessage', 'none', ...
-    'SimulateUsing', 'Code generation');
-add_block('simulink/Math Operations/Gain', [sys '/outer_h'], 'Gain', 'ctrl_outer.h');
+outer = add_law(sys, law, "outer");
 add_block('simulink/Discontinuities/Saturation', [sys '/ref_limit'], ...
     'UpperLimit', 'ctrl_outer.ref_limit', 'LowerLimit', '-ctrl_outer.ref_limit');
-
 add_block('simulink/Math Operations/Sum', [sys '/error'], 'Inputs', '+-');
 add_block('simulink/Math Operations/Gain', [sys '/change_in_error'], 'Gain', '-1');
-add_block('simulink/Math Operations/Gain', [sys '/g0'], 'Gain', 'ctrl.g0');
-add_block('simulink/Math Operations/Gain', [sys '/g1'], 'Gain', 'ctrl.g1');
-add_block('simulink/Signal Routing/Mux', [sys '/inputs'], 'Inputs', '2');
-add_block(flc{1}, [sys '/fuzzy_controller'], 'FIS', 'fis_inner', 'OutOfRangeInputValueMessage', 'none', ...
-    'SimulateUsing', 'Code generation');
-add_block('simulink/Math Operations/Gain', [sys '/h'], 'Gain', 'ctrl.h');
+inner = add_law(sys, law, "inner");
 add_block('simulink/Ports & Subsystems/Out1', [sys '/u_cmd']);
 add_block('simulink/Ports & Subsystems/Out1', [sys '/ref']);
-connect(sys, {
-    'state/1', 'pos/1'
+connect(sys, [
+    {'state/1', 'pos/1'
     'state/1', 'pos_dot/1'
     'state/1', 'angle/1'
     'state/1', 'angle_dot/1'
     'pos_ref/1', 'position_error/1'
     'pos/1', 'position_error/2'
-    'pos_dot/1', 'change_in_position_error/1'
-    'position_error/1', 'outer_g0/1'
-    'change_in_position_error/1', 'outer_g1/1'
-    'outer_g0/1', 'outer_inputs/1'
-    'outer_g1/1', 'outer_inputs/2'
-    'outer_inputs/1', 'outer_controller/1'
-    'outer_controller/1', 'outer_h/1'
-    'outer_h/1', 'ref_limit/1'
+    'pos_dot/1', 'change_in_position_error/1'}
+    feed('position_error/1', outer.e)
+    feed('change_in_position_error/1', outer.de)
+    {outer.out, 'ref_limit/1'
     'ref_limit/1', 'error/1'
     'angle/1', 'error/2'
-    'angle_dot/1', 'change_in_error/1'
-    'error/1', 'g0/1'
-    'change_in_error/1', 'g1/1'
-    'g0/1', 'inputs/1'
-    'g1/1', 'inputs/2'
-    'inputs/1', 'fuzzy_controller/1'
-    'fuzzy_controller/1', 'h/1'
-    'h/1', 'u_cmd/1'
-    'ref_limit/1', 'ref/1'
-    });
+    'angle_dot/1', 'change_in_error/1'}
+    feed('error/1', inner.e)
+    feed('change_in_error/1', inner.de)
+    {inner.out, 'u_cmd/1'
+    'ref_limit/1', 'ref/1'}
+    ]);
+end
+
+function ports = add_law(sys, law, loop)
+% Adds the blocks that map one loop's error and change of error to its output.
+% Returns the ports the error (e) and its change (de) feed and the output port.
+p = [char(loop) '_'];
+switch law
+    case {"fuzzy", "lut"}
+        if loop == "outer"
+            scale = 'ctrl_outer';
+        else
+            scale = 'ctrl';
+        end
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'g0'], 'Gain', [scale '.g0']);
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'g1'], 'Gain', [scale '.g1']);
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'h'], 'Gain', [scale '.h']);
+        if law == "fuzzy"
+            add_block('simulink/Signal Routing/Mux', [sys '/' p 'inputs'], 'Inputs', '2');
+            load_system('fuzblock');
+            flc = find_system('fuzblock', 'SearchDepth', 1, 'Regexp', 'on', 'Name', '^Fuzzy Logic\s+Controller$');
+            % Interpreted execution is about ten times slower, too slow for a
+            % paced real-time run.
+            add_block(flc{1}, [sys '/' p 'controller'], 'FIS', ['fis_' char(loop)], ...
+                'OutOfRangeInputValueMessage', 'none', 'SimulateUsing', 'Code generation');
+            connect(sys, {
+                [p 'g0/1'], [p 'inputs/1']
+                [p 'g1/1'], [p 'inputs/2']
+                [p 'inputs/1'], [p 'controller/1']
+                [p 'controller/1'], [p 'h/1']
+                });
+        else
+            % Clipping matches the Fuzzy Logic Controller block, which limits
+            % out-of-range inputs to the input ranges.
+            lut = ['lut_' char(loop)];
+            add_block('simulink/Lookup Tables/2-D Lookup Table', [sys '/' p 'table'], ...
+                'Table', [lut '.table'], 'BreakpointsForDimension1', [lut '.bp1'], ...
+                'BreakpointsForDimension2', [lut '.bp2'], 'ExtrapMethod', 'Clip');
+            connect(sys, {
+                [p 'g0/1'], [p 'table/1']
+                [p 'g1/1'], [p 'table/2']
+                [p 'table/1'], [p 'h/1']
+                });
+        end
+        ports = struct('e', {{[p 'g0/1']}}, 'de', {{[p 'g1/1']}}, 'out', [p 'h/1']);
+    case "pid"
+        gains = ['pid.' char(loop)];
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'kp'], 'Gain', [gains '.kp']);
+        add_block('simulink/Continuous/Integrator', [sys '/' p 'integral']);
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'ki'], 'Gain', [gains '.ki']);
+        add_block('simulink/Math Operations/Gain', [sys '/' p 'kd'], 'Gain', [gains '.kd']);
+        add_block('simulink/Math Operations/Sum', [sys '/' p 'pid'], 'Inputs', '+++');
+        connect(sys, {
+            [p 'integral/1'], [p 'ki/1']
+            [p 'kp/1'], [p 'pid/1']
+            [p 'ki/1'], [p 'pid/2']
+            [p 'kd/1'], [p 'pid/3']
+            });
+        ports = struct('e', {{[p 'kp/1'], [p 'integral/1']}}, 'de', {{[p 'kd/1']}}, 'out', [p 'pid/1']);
+        if loop == "inner"
+            % A rod that should lean further right needs the cart pushed left,
+            % the same sign as the Lecture 9 rule table.
+            add_block('simulink/Math Operations/Gain', [sys '/force_direction'], 'Gain', '-1');
+            connect(sys, {[p 'pid/1'], 'force_direction/1'});
+            ports.out = 'force_direction/1';
+        end
+end
+end
+
+function pairs = feed(src, dsts)
+pairs = [repmat({src}, numel(dsts), 1), dsts(:)];
 end
 
 function make_actuator(sys)
@@ -255,6 +306,8 @@ add_variant(sys, 'controller', {'state', 'pos_ref'}, {'u_cmd', 'ref'}, {
     'fuzzy_angle', 'CONTROLLER == 1'
     'open_loop', 'CONTROLLER == 2'
     'fuzzy_cascade', 'CONTROLLER == 3'
+    'pid_cascade', 'CONTROLLER == 4'
+    'lut_cascade', 'CONTROLLER == 5'
     });
 for name = {'actuator', 'disturbance', 'reference', 'monitor'}
     add_block('simulink/Ports & Subsystems/Subsystem Reference', [sys '/' name{1}], ...
@@ -278,13 +331,16 @@ logs = {
     'fallen_log', 'monitor/1'
     };
 for k = 1:size(logs, 1)
+    % Sample time 0 logs every solver step; inherited, a constant source such
+    % as the reference of fuzzy_angle would be logged only once.
     add_block('simulink/Sinks/To Workspace', [sys '/' logs{k, 1}], ...
-        'VariableName', logs{k, 1}, 'SaveFormat', 'Array');
+        'VariableName', logs{k, 1}, 'SaveFormat', 'Array', 'SampleTime', '0');
     connect(sys, {logs{k, 2}, [logs{k, 1} '/1']});
 end
 add_scopes(sys);
-set_param(sys, 'Solver', 'ode45', 'MaxStep', '1e-3', 'RelTol', '1e-6', 'StopTime', '3', ...
-    'ZeroCrossControl', 'DisableAll');
+set_param(sys, 'Solver', 'ode45', 'MaxStep', '1e-3', 'RelTol', '1e-6', 'StopTime', '20', ...
+    'ZeroCrossControl', 'DisableAll', 'EnablePacing', 'on', 'PacingRate', '1', ...
+    'InitFcn', 'load_model_defaults;');
 end
 
 function add_scopes(sys)

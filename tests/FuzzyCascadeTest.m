@@ -18,6 +18,12 @@ classdef FuzzyCascadeTest < matlab.unittest.TestCase
             tc.verifyLessThanOrEqual(max(abs(r.angle)), 0.35);
         end
 
+        function defaultRunReachesSteadyState(tc)
+            r = run_simulation(sim_config("linear"));
+            m = step_metrics(r.t, r.pos, r.pos_ref, r.fallen);
+            tc.verifyLessThanOrEqual(m.ess, 1e-3);
+        end
+
         function leansIntoTheStep(tc)
             % To move right the rod has to lean right first, so the cart starts
             % by moving left.

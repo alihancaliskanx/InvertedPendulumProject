@@ -2,7 +2,7 @@ function vars = model_variables(cfg)
 % Maps a configuration to the workspace variables pendulum_sim reads. Field
 % names of the result are the variable names.
 plants = "linear";
-controllers = ["fuzzy_angle" "open_loop" "fuzzy_cascade"];
+controllers = ["fuzzy_angle" "open_loop" "fuzzy_cascade" "pid_cascade" "lut_cascade"];
 plant_id = find(plants == cfg.plant.name);
 controller_id = find(controllers == cfg.controller.name);
 if isempty(plant_id) || isempty(controller_id)
@@ -24,6 +24,9 @@ vars.ctrl = struct('g0', cfg.controller.g0, 'g1', cfg.controller.g1, 'h', cfg.co
 vars.ctrl_outer = cfg.controller.outer;
 vars.fis_inner = readfis(cfg.controller.fis_inner);
 vars.fis_outer = readfis(cfg.controller.fis_outer);
+vars.pid = cfg.controller.pid;
+vars.lut_inner = build_fis_table(vars.fis_inner, cfg.controller.lut_points);
+vars.lut_outer = build_fis_table(vars.fis_outer, cfg.controller.lut_points);
 vars.act = cfg.actuator;
 vars.dist_signal = push_signal(cfg.disturbance.pushes, cfg.sim.t_stop);
 vars.ref_step = cfg.reference;

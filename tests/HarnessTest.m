@@ -181,10 +181,23 @@ classdef HarnessTest < matlab.unittest.TestCase
             end
         end
 
+        function resultArraysMatchTime(tc)
+            for name = ["open_loop" "fuzzy_angle" "fuzzy_cascade" "pid_cascade" "lut_cascade"]
+                cfg = sim_config("linear");
+                cfg.controller.name = name;
+                cfg.sim.t_stop = 2;
+                r = run_simulation(cfg);
+                fields = setdiff(fieldnames(r), {'t', 'fallen'});
+                for k = 1:numel(fields)
+                    tc.verifySize(r.(fields{k}), [numel(r.t) 1], name + " " + fields{k});
+                end
+            end
+        end
+
         function variableSetComplete(tc)
             names = sort(string(fieldnames(model_variables(sim_config("linear")))));
             expected = ["PLANT"; "CONTROLLER"; "plant_prm"; "x0"; "ctrl"; "ctrl_outer"; ...
-                "fis_inner"; "fis_outer"; "act"; "dist_signal"; "ref_step"; "mon"];
+                "fis_inner"; "fis_outer"; "act"; "dist_signal"; "ref_step"; "mon"; "pid"; "lut_inner"; "lut_outer"];
             tc.verifyEqual(names, sort(expected));
         end
     end
