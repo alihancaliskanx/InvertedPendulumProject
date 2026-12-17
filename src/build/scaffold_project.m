@@ -27,6 +27,7 @@ end
 
 modules = {
     'linear_plant', @make_linear_plant
+    'multibody_plant', @make_multibody_plant
     'fuzzy_angle', @make_fuzzy_angle
     'actuator', @make_actuator
     'disturbance', @make_disturbance
@@ -78,6 +79,118 @@ connect(sys, {
     'dynamics/1', 'integrator/1'
     'integrator/1', 'state/1'
     });
+end
+
+function make_multibody_plant(sys)
+% Simscape Multibody cart-pole with the ports of linear_plant. The mechanism
+% moves in the world X-Z plane with Z up, the up axis of Mechanics Explorer.
+% The revolute joint turns about -Y, so seen from the front (from -Y) a
+% positive q is counterclockwise and the rod angle (positive clockwise) is -q.
+add_block('simulink/Ports & Subsystems/In1', [sys '/u_act']);
+add_block('simulink/Ports & Subsystems/In1', [sys '/Fd']);
+add_block('sm_lib/Frames and Transforms/World Frame', [sys '/world']);
+add_block('sm_lib/Utilities/Mechanism Configuration', [sys '/mechanism'], 'GravityVector', '[0 0 -plant_prm(4)]');
+add_block('nesl_utility/Solver Configuration', [sys '/solver']);
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/below_cart'], ...
+    'TranslationMethod', 'Cartesian', 'TranslationCartesianOffset', '[0 0 -0.1]');
+add_block('sm_lib/Body Elements/Brick Solid', [sys '/track'], 'BrickDimensions', '[10 0.3 0.02]', ...
+    'GraphicDiffuseColor', '[0.5 0.5 0.5]');
+% A prismatic joint slides along the Z axis of its frames.
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/slide_along_x'], ...
+    'RotationMethod', 'StandardAxis', 'RotationStandardAxis', '+Y', 'RotationAngle', '90');
+add_block('sm_lib/Joints/Prismatic Joint', [sys '/slider'], 'TorqueActuationMode', 'InputTorque', ...
+    'SensePosition', 'on', 'SenseVelocity', 'on', ...
+    'PositionTargetSpecify', 'on', 'PositionTargetValue', 'x0(1)', 'PositionTargetValueUnits', 'm', ...
+    'VelocityTargetSpecify', 'on', 'VelocityTargetValue', 'x0(2)', 'VelocityTargetValueUnits', 'm/s');
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/world_axes'], ...
+    'RotationMethod', 'StandardAxis', 'RotationStandardAxis', '+Y', 'RotationAngle', '-90');
+add_block('sm_lib/Body Elements/Brick Solid', [sys '/cart'], 'BrickDimensions', '[0.4 0.25 0.15]', ...
+    'InertiaType', 'Custom', 'Mass', 'plant_prm(1)', 'MomentsOfInertia', '[0.01 0.01 0.01]', ...
+    'GraphicDiffuseColor', '[0.2 0.4 0.8]');
+% A revolute joint turns about the Z axis of its frames; turning that onto -Y
+% leaves the Y axis of the hinge frame pointing up.
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/hinge_axis'], ...
+    'RotationMethod', 'StandardAxis', 'RotationStandardAxis', '+X', 'RotationAngle', '90');
+add_block('sm_lib/Joints/Revolute Joint', [sys '/hinge'], 'SensePosition', 'on', 'SenseVelocity', 'on', ...
+    'PositionTargetSpecify', 'on', 'PositionTargetValue', '-x0(3)', 'PositionTargetValueUnits', 'rad', ...
+    'VelocityTargetSpecify', 'on', 'VelocityTargetValue', '-x0(4)', 'VelocityTargetValueUnits', 'rad/s');
+% The cylinder axis is its Z axis; turning it onto the hinge Y axis makes the
+% rod upright.
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/rod_centre'], ...
+    'RotationMethod', 'StandardAxis', 'RotationStandardAxis', '+X', 'RotationAngle', '-90', ...
+    'TranslationMethod', 'Cartesian', 'TranslationCartesianOffset', '[0 plant_prm(3) 0]');
+add_block('sm_lib/Body Elements/Cylindrical Solid', [sys '/rod'], 'CylinderRadius', '0.02', ...
+    'CylinderLength', '2*plant_prm(3)', 'InertiaType', 'Custom', 'Mass', 'plant_prm(2)', ...
+    'MomentsOfInertia', '[plant_prm(2)*(2*plant_prm(3))^2/12*[1 1] 1e-6]', ...
+    'GraphicDiffuseColor', '[0.8 0.2 0.2]');
+add_block('sm_lib/Frames and Transforms/Rigid Transform', [sys '/rod_tip'], ...
+    'TranslationMethod', 'Cartesian', 'TranslationCartesianOffset', '[0 2*plant_prm(3) 0]');
+add_block('sm_lib/Forces and Torques/External Force and Torque', [sys '/push'], ...
+    'EnableForceX', 'on', 'ForceResolutionFrame', 'World');
+add_block('nesl_utility/Simulink-PS Converter', [sys '/force_in'], 'Unit', 'N');
+add_block('nesl_utility/Simulink-PS Converter', [sys '/push_in'], 'Unit', 'N');
+units = {'pos', 'm'; 'pos_dot', 'm/s'; 'q', 'rad'; 'w', 'rad/s'};
+for k = 1:size(units, 1)
+    add_block('nesl_utility/PS-Simulink Converter', [sys '/' units{k, 1}], 'Unit', units{k, 2});
+end
+add_block('simulink/Math Operations/Gain', [sys '/angle'], 'Gain', '-1');
+add_block('simulink/Math Operations/Gain', [sys '/angle_dot'], 'Gain', '-1');
+add_block('simulink/Signal Routing/Mux', [sys '/states'], 'Inputs', '4');
+% linear_plant outputs a 4x1 column, which the logging and selectors expect.
+add_block('simulink/Math Operations/Reshape', [sys '/column'], 'OutputDimensionality', 'Column vector (2-D)');
+add_block('simulink/Ports & Subsystems/Out1', [sys '/state']);
+connect_physical(sys, {
+    'world/R1', 'mechanism/R1'
+    'world/R1', 'solver/R1'
+    'world/R1', 'below_cart/L1'
+    'below_cart/R1', 'track/R1'
+    'world/R1', 'slide_along_x/L1'
+    'slide_along_x/R1', 'slider/L1'
+    'slider/R1', 'world_axes/L1'
+    'world_axes/R1', 'cart/R1'
+    'world_axes/R1', 'hinge_axis/L1'
+    'hinge_axis/R1', 'hinge/L1'
+    'hinge/R1', 'rod_centre/L1'
+    'rod_centre/R1', 'rod/R1'
+    'hinge/R1', 'rod_tip/L1'
+    'rod_tip/R1', 'push/R1'
+    'push_in/R1', 'push/L1'
+    'force_in/R1', 'slider/L2'
+    'slider/R2', 'pos/L1'
+    'slider/R3', 'pos_dot/L1'
+    'hinge/R2', 'q/L1'
+    'hinge/R3', 'w/L1'
+    });
+connect(sys, {
+    'u_act/1', 'force_in/1'
+    'Fd/1', 'push_in/1'
+    'q/1', 'angle/1'
+    'w/1', 'angle_dot/1'
+    'pos/1', 'states/1'
+    'pos_dot/1', 'states/2'
+    'angle/1', 'states/3'
+    'angle_dot/1', 'states/4'
+    'states/1', 'column/1'
+    'column/1', 'state/1'
+    });
+end
+
+function connect_physical(sys, pairs)
+for k = 1:size(pairs, 1)
+    add_line(sys, physical_port(sys, pairs{k, 1}), physical_port(sys, pairs{k, 2}), 'autorouting', 'smart');
+end
+end
+
+function h = physical_port(sys, spec)
+% spec is 'block/L<n>' or 'block/R<n>': the n-th left or right connection port.
+parts = split(spec, '/');
+ports = get_param([sys '/' parts{1}], 'PortHandles');
+n = str2double(parts{2}(2:end));
+if parts{2}(1) == 'L'
+    h = ports.LConn(n);
+else
+    h = ports.RConn(n);
+end
 end
 
 function make_fuzzy_angle(sys)
@@ -301,7 +414,10 @@ connect(sys, {
 end
 
 function make_harness(sys)
-add_variant(sys, 'plant', {'u_act', 'Fd'}, {'state'}, {'linear_plant', 'PLANT == 1'});
+add_variant(sys, 'plant', {'u_act', 'Fd'}, {'state'}, {
+    'linear_plant', 'PLANT == 1'
+    'multibody_plant', 'PLANT == 2'
+    });
 add_variant(sys, 'controller', {'state', 'pos_ref'}, {'u_cmd', 'ref'}, {
     'fuzzy_angle', 'CONTROLLER == 1'
     'open_loop', 'CONTROLLER == 2'
@@ -313,10 +429,28 @@ for name = {'actuator', 'disturbance', 'reference', 'monitor'}
     add_block('simulink/Ports & Subsystems/Subsystem Reference', [sys '/' name{1}], ...
         'ReferencedSubsystem', name{1});
 end
+% The push buttons set live_push while they are held, on top of the push
+% schedule. At 1 N a click of 0.1-0.3 s is recovered, while holding a button
+% for about a second can drive the cart off the track.
+add_block('simulink/Sources/Constant', [sys '/live_push'], 'Value', '0');
+add_block('simulink/Math Operations/Sum', [sys '/push_total'], 'Inputs', '++');
+buttons = {'push_left', '<< Push left', '-1'; 'push_right', 'Push right >>', '1'};
+for k = 1:size(buttons, 1)
+    button = [sys '/' buttons{k, 1}];
+    % Large enough to find on the canvas when the whole diagram is in view.
+    add_block('simulink_hmi_blocks/Push Button', button, 'ButtonText', buttons{k, 2}, ...
+        'OnValue', buttons{k, 3}, 'Position', [0 0 200 100]);
+    binding = Simulink.HMI.ParamSourceInfo;
+    binding.BlockPath = Simulink.BlockPath([sys '/live_push']);
+    binding.ParamName = 'Value';
+    set_param(button, 'Binding', binding);
+end
 connect(sys, {
     'controller/1', 'actuator/1'
     'actuator/1', 'plant/1'
-    'disturbance/1', 'plant/2'
+    'disturbance/1', 'push_total/1'
+    'live_push/1', 'push_total/2'
+    'push_total/1', 'plant/2'
     'plant/1', 'controller/1'
     'reference/1', 'controller/2'
     'plant/1', 'monitor/1'
@@ -327,7 +461,7 @@ logs = {
     'ref_log', 'controller/2'
     'u_cmd_log', 'controller/1'
     'u_act_log', 'actuator/1'
-    'fd_log', 'disturbance/1'
+    'fd_log', 'push_total/1'
     'fallen_log', 'monitor/1'
     };
 for k = 1:size(logs, 1)
@@ -341,6 +475,10 @@ add_scopes(sys);
 set_param(sys, 'Solver', 'ode45', 'MaxStep', '1e-3', 'RelTol', '1e-6', 'StopTime', '20', ...
     'ZeroCrossControl', 'DisableAll', 'EnablePacing', 'on', 'PacingRate', '1', ...
     'InitFcn', 'load_model_defaults;');
+% The Simscape blocks live in module files, so the default configuration set
+% has no Simscape settings. The Multibody Explorer is the 3D view of the run.
+attachComponent(getActiveConfigSet(sys), SSC.SimscapeCC);
+set_param(sys, 'SimMechanicsOpenEditorOnUpdate', 'on');
 end
 
 function add_scopes(sys)
@@ -366,7 +504,7 @@ connect(sys, {
     'position_signals/1', 'position/1'
     'angle_signals/1', 'angle/1'
     'force_signals/1', 'force/1'
-    'disturbance/1', 'push/1'
+    'push_total/1', 'push/1'
     });
 end
 

@@ -1,7 +1,7 @@
 function vars = model_variables(cfg)
 % Maps a configuration to the workspace variables pendulum_sim reads. Field
 % names of the result are the variable names.
-plants = "linear";
+plants = ["linear" "multibody"];
 controllers = ["fuzzy_angle" "open_loop" "fuzzy_cascade" "pid_cascade" "lut_cascade"];
 plant_id = find(plants == cfg.plant.name);
 controller_id = find(controllers == cfg.controller.name);

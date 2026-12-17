@@ -8,7 +8,7 @@ end
 % The InitFcn fills the base workspace for runs from the editor; scripted runs
 % get every variable from the SimulationInput and must not leave defaults behind.
 in = in.setModelParameter('StopTime', num2str(cfg.sim.t_stop), 'MaxStep', num2str(cfg.sim.max_step), ...
-    'EnablePacing', 'off', 'InitFcn', '');
+    'EnablePacing', 'off', 'InitFcn', '', 'SimMechanicsOpenEditorOnUpdate', 'off');
 out = sim(in);
 
 % The state is a 4x1 column signal, which To Workspace logs as 4x1xN.

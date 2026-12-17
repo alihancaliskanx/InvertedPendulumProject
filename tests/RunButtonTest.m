@@ -58,6 +58,62 @@ classdef RunButtonTest < matlab.unittest.TestCase
             tc.verifyError(@() load_model_defaults(), 'pendulum:badWorkspaceVariable');
         end
 
+        function openerUsesMultibodyPlantOnlyWithJava(tc)
+            tc.addTeardown(@() bdclose('pendulum_sim'));
+            open_pendulum_sim();
+            plants = ["linear_plant" "multibody_plant"];
+            expected = 1 + usejava('jvm');
+            tc.verifyEqual(evalin('base', 'PLANT'), expected);
+            set_param('pendulum_sim', 'SimulationCommand', 'update');
+            tc.verifyEqual(get_param('pendulum_sim/plant', 'ActiveVariantBlock'), ...
+                char("pendulum_sim/plant/" + plants(expected)));
+        end
+
+        function multibodyPlantFromBaseCompiles(tc)
+            tc.addTeardown(@() bdclose('pendulum_sim'));
+            assignin('base', 'PLANT', 2);
+            load_system('pendulum_sim');
+            % Compiling runs the InitFcn checks and selects the plant. A batch
+            % simulation of the opened model after an earlier one in the same
+            % session stalls, so the Run itself is checked interactively.
+            set_param('pendulum_sim', 'SimulationCommand', 'update');
+            tc.verifyEqual(get_param('pendulum_sim/plant', 'ActiveVariantBlock'), ...
+                'pendulum_sim/plant/multibody_plant');
+        end
+
+        function livePushAddsToScheduledPush(tc)
+            cfg = sim_config("linear");
+            cfg.disturbance.pushes = [0.5 2 0.1];
+            vars = model_variables(cfg);
+            assignin('base', 'dist_signal', vars.dist_signal);
+            in = Simulink.SimulationInput('pendulum_sim');
+            in = in.setBlockParameter('pendulum_sim/live_push', 'Value', '0.5');
+            in = in.setModelParameter('StopTime', '1', 'EnablePacing', 'off');
+            out = sim(in);
+            tc.verifyEqual([min(out.fd_log(:)) max(out.fd_log(:))], [0.5 2.5], 'AbsTol', 1e-9);
+        end
+
+        function livePushReachesPlant(tc)
+            in = Simulink.SimulationInput('pendulum_sim');
+            in = in.setModelParameter('StopTime', '2', 'EnablePacing', 'off');
+            live = sim(in.setBlockParameter('pendulum_sim/live_push', 'Value', '1'));
+            scheduled = sim(in.setVariable('dist_signal', [0 1; 2 1]));
+            tc.verifyEqual(live.state_log, scheduled.state_log, 'AbsTol', 1e-9);
+        end
+
+        function pushButtonsHoldLivePush(tc)
+            load_system('pendulum_sim');
+            for side = ["left" "right"]
+                button = "pendulum_sim/push_" + side;
+                binding = get_param(button, 'Binding');
+                tc.verifyEqual(binding.BlockPath.getBlock(1), 'pendulum_sim/live_push');
+                tc.verifyEqual(binding.ParamName, 'Value');
+                tc.verifyEqual(get_param(button, 'ButtonType'), 'Momentary');
+            end
+            tc.verifyEqual(get_param('pendulum_sim/push_left', 'OnValue'), '-1');
+            tc.verifyEqual(get_param('pendulum_sim/push_right', 'OnValue'), '1');
+        end
+
         function batchRunLeavesBaseUntouched(tc)
             cfg = sim_config("linear");
             cfg.sim.t_stop = 2;

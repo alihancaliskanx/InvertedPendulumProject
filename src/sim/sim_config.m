@@ -1,6 +1,6 @@
 function cfg = sim_config(plant)
 arguments
-    plant (1,1) string {mustBeMember(plant, "linear")}
+    plant (1,1) string {mustBeMember(plant, ["linear" "multibody"])}
 end
 p = linear_pendulum_params();
 cfg.plant = struct('name', plant, 'prm', [p.M; p.m; p.l; p.g], 'x0', zeros(4, 1));
