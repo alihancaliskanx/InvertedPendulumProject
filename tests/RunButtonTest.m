@@ -114,6 +114,42 @@ classdef RunButtonTest < matlab.unittest.TestCase
             tc.verifyEqual(get_param('pendulum_sim/push_right', 'OnValue'), '1');
         end
 
+        function pushGainScalesOnlyLivePush(tc)
+            cfg = sim_config("linear");
+            cfg.disturbance.pushes = [0.5 2 0.1];
+            vars = model_variables(cfg);
+            assignin('base', 'dist_signal', vars.dist_signal);
+            in = Simulink.SimulationInput('pendulum_sim');
+            in = in.setBlockParameter('pendulum_sim/live_push', 'Value', '0.5');
+            in = in.setBlockParameter('pendulum_sim/push_gain', 'Gain', '3');
+            in = in.setModelParameter('StopTime', '1', 'EnablePacing', 'off');
+            out = sim(in);
+            tc.verifyEqual([min(out.fd_log(:)) max(out.fd_log(:))], [1.5 3.5], 'AbsTol', 1e-9);
+        end
+
+        function pushGainTunesDuringRun(tc)
+            s = simulation('pendulum_sim');
+            tc.addTeardown(@() end_run(s));
+            s = setModelParameter(s, 'StopTime', '2', 'EnablePacing', 'off');
+            s = setBlockParameter(s, 'pendulum_sim/live_push', 'Value', '1');
+            step(s, 'PauseTime', 1);
+            s = setBlockParameter(s, 'pendulum_sim/push_gain', 'Gain', '3');
+            step(s, 'PauseTime', 2);
+            out = s.SimulationOutput;
+            fd = out.fd_log(:);
+            tc.verifyEqual([min(fd(out.tout < 0.99)) max(fd(out.tout < 0.99))], [1 1]);
+            tc.verifyEqual([min(fd(out.tout > 1.01)) max(fd(out.tout > 1.01))], [3 3]);
+        end
+
+        function gainSliderSetsPushGain(tc)
+            load_system('pendulum_sim');
+            binding = get_param('pendulum_sim/push_gain_slider', 'Binding');
+            tc.verifyEqual(binding.BlockPath.getBlock(1), 'pendulum_sim/push_gain');
+            tc.verifyEqual(binding.ParamName, 'Gain');
+            tc.verifyEqual(get_param('pendulum_sim/push_gain_slider', 'Limits'), [0 1 5]);
+            tc.verifyEqual(get_param('pendulum_sim/push_gain', 'Gain'), '1');
+        end
+
         function batchRunLeavesBaseUntouched(tc)
             cfg = sim_config("linear");
             cfg.sim.t_stop = 2;
@@ -137,4 +173,11 @@ end
 
 function clear_base(names)
 evalin('base', ['clear ' strjoin(names', ' ')]);
+end
+
+function end_run(s)
+% A failed check leaves the run paused, which blocks the later tests.
+if string(s.Status) ~= "inactive"
+    terminate(s);
+end
 end

@@ -17,7 +17,7 @@ open_pendulum_sim
 
 Press Run. When MATLAB has a Java runtime, `open_pendulum_sim` sets `PLANT = 2`, the Simscape Multibody cart-pole, so the Multibody Explorer opens and shows the run in 3D; otherwise it sets `PLANT = 1`, the equation-based plant. Both plants give the same trajectories, and `PLANT` can be changed after `open_pendulum_sim`. Missing parameters are filled in from `sim_config("linear")`; variables already in the base workspace are kept, so they can be changed before pressing Run. The first run in a MATLAB session compiles the model and takes one to two minutes before the simulation starts. Double-click the Scopes `position`, `angle`, `force` and `push` to watch the signals in real time.
 
-While the model runs, the buttons `<< Push left` and `Push right >>` on the canvas push the rod tip with 1 N for as long as they are held. A short click is recovered; holding a button for about a second can drive the cart off the track. The saved model stops after 20 s; set Stop Time to `inf` in the Simulink toolstrip for an open-ended run.
+While the model runs, the buttons `<< Push left` and `Push right >>` on the canvas push the rod tip for as long as they are held. The slider under them (`push_gain`, 0 to 5) sets the push in N and can be moved during the run. At the default 1 N a short click is recovered; holding a button for about a second can drive the cart off the track. The saved model stops after 20 s; set Stop Time to `inf` in the Simulink toolstrip for an open-ended run.
 
 The 3D view uses Simscape Multibody rather than Simulink 3D Animation. In R2026b the VR Sink blocks no longer run, and the Unreal Engine blocks are supported on Linux only for Debian-based systems.
 

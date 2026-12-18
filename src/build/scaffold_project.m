@@ -429,11 +429,19 @@ for name = {'actuator', 'disturbance', 'reference', 'monitor'}
     add_block('simulink/Ports & Subsystems/Subsystem Reference', [sys '/' name{1}], ...
         'ReferencedSubsystem', name{1});
 end
-% The push buttons set live_push while they are held, on top of the push
-% schedule. At 1 N a click of 0.1-0.3 s is recovered, while holding a button
-% for about a second can drive the cart off the track.
+% The push buttons set live_push while they are held, and the slider sets
+% push_gain; their product adds to the push schedule. At 1 N a click of
+% 0.1-0.3 s is recovered, while holding a button for about a second can drive
+% the cart off the track.
 add_block('simulink/Sources/Constant', [sys '/live_push'], 'Value', '0');
+add_block('simulink/Math Operations/Gain', [sys '/push_gain'], 'Gain', '1');
 add_block('simulink/Math Operations/Sum', [sys '/push_total'], 'Inputs', '++');
+add_block('simulink_hmi_blocks/Slider', [sys '/push_gain_slider'], 'Limits', [0 1 5], ...
+    'Position', [0 0 300 100]);
+binding = Simulink.HMI.ParamSourceInfo;
+binding.BlockPath = Simulink.BlockPath([sys '/push_gain']);
+binding.ParamName = 'Gain';
+set_param([sys '/push_gain_slider'], 'Binding', binding);
 buttons = {'push_left', '<< Push left', '-1'; 'push_right', 'Push right >>', '1'};
 for k = 1:size(buttons, 1)
     button = [sys '/' buttons{k, 1}];
@@ -449,7 +457,8 @@ connect(sys, {
     'controller/1', 'actuator/1'
     'actuator/1', 'plant/1'
     'disturbance/1', 'push_total/1'
-    'live_push/1', 'push_total/2'
+    'live_push/1', 'push_gain/1'
+    'push_gain/1', 'push_total/2'
     'push_total/1', 'plant/2'
     'plant/1', 'controller/1'
     'reference/1', 'controller/2'
