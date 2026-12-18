@@ -436,7 +436,7 @@ end
 add_block('simulink/Sources/Constant', [sys '/live_push'], 'Value', '0');
 add_block('simulink/Math Operations/Gain', [sys '/push_gain'], 'Gain', '1');
 add_block('simulink/Math Operations/Sum', [sys '/push_total'], 'Inputs', '++');
-add_block('simulink_hmi_blocks/Slider', [sys '/push_gain_slider'], 'Limits', [0 1 5], ...
+add_block('simulink_hmi_blocks/Slider', [sys '/push_gain_slider'], 'Limits', [0 1 10], ...
     'Position', [0 0 300 100]);
 binding = Simulink.HMI.ParamSourceInfo;
 binding.BlockPath = Simulink.BlockPath([sys '/push_gain']);

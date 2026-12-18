@@ -69,6 +69,22 @@ classdef RunButtonTest < matlab.unittest.TestCase
                 char("pendulum_sim/plant/" + plants(expected)));
         end
 
+        function openerWidensOnlyTrackLimit(tc)
+            tc.addTeardown(@() bdclose('pendulum_sim'));
+            open_pendulum_sim();
+            load_model_defaults();
+            mon = evalin('base', 'mon');
+            tc.verifyEqual(mon.track_limit, 100);
+            tc.verifyEqual(mon.angle_limit, sim_config("linear").monitor.angle_limit);
+        end
+
+        function openerRunsWithoutStopTime(tc)
+            tc.addTeardown(@() bdclose('pendulum_sim'));
+            open_pendulum_sim();
+            tc.verifyEqual(get_param('pendulum_sim', 'StopTime'), 'inf');
+            tc.verifyEqual(get_param('pendulum_sim', 'Dirty'), 'off');
+        end
+
         function multibodyPlantFromBaseCompiles(tc)
             tc.addTeardown(@() bdclose('pendulum_sim'));
             assignin('base', 'PLANT', 2);
@@ -146,7 +162,7 @@ classdef RunButtonTest < matlab.unittest.TestCase
             binding = get_param('pendulum_sim/push_gain_slider', 'Binding');
             tc.verifyEqual(binding.BlockPath.getBlock(1), 'pendulum_sim/push_gain');
             tc.verifyEqual(binding.ParamName, 'Gain');
-            tc.verifyEqual(get_param('pendulum_sim/push_gain_slider', 'Limits'), [0 1 5]);
+            tc.verifyEqual(get_param('pendulum_sim/push_gain_slider', 'Limits'), [0 1 10]);
             tc.verifyEqual(get_param('pendulum_sim/push_gain', 'Gain'), '1');
         end
 
