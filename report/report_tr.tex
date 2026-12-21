@@ -1,0 +1,311 @@
+\documentclass[a4paper]{article}
+\usepackage{TOKsty,amssymb,amsmath,graphicx,amsfonts,booktabs,multirow}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[turkish,shorthands=:!]{babel}
+\setcounter{page}{1}
+\sloppy
+\ninept
+
+\title{Doğrusal Ters Sarkaç Sisteminin PID, Bulanık Mantık ve Arama Tablosu Denetleyicileri ile Kaskad Konum Kontrolü ve Dayanıklılık Karşılaştırması\\
+Cascade Position Control and Robustness Comparison of a Linear Inverted Pendulum Using PID, Fuzzy Logic, and Look-Up Table Controllers}
+
+\name{{\em [Ad Soyad] ([Öğrenci No])}}
+\address{Mekatronik Mühendisliği Bölümü, Kocaeli Üniversitesi \\
+MKT 421 Bulanık Mantığa Giriş Dönem Projesi \\
+{\small \tt [eposta@kocaeli.edu.tr]}}
+
+\begin{document}
+\maketitle
+
+\addabstract{Özetçe}
+Bu çalışmada doğrusal ray üzerinde hareket eden araba-sarkaç (ters sarkaç) sisteminin 1 m'lik araba konumu basamak referansını izlerken çubuğu dik konumda dengede tutması problemi ele alınmıştır. Sistemin doğrusal olmayan hareket denklemleri Euler-Lagrange yöntemiyle sembolik olarak türetilmiş, dik denge noktası etrafında doğrusallaştırılmış ve Simscape Multibody ile fiziksel olarak modellenerek doğrulanmıştır. Aynı kaskad mimari altında üç sürekli-zamanlı denetleyici tasarlanmıştır: PID-PID, Bulanık Mantık (FLC-FLC) ve bulanık kontrol yüzeylerinden $65\times65$ ızgarada örneklenen iki boyutlu Arama Tablosu (LUT-LUT). İç açı döngüsünde Passino ve Yurkovich'in bulanık PD denetleyicisi kural tabanı ve üyelik fonksiyonları korunarak ölçekleme kazançları ayarlanmıştır. Benzetimler MATLAB R2026b ve Simulink ortamında gerçekleştirilmiştir. Nominal 1 m basamak yanıtında PID en hızlı oturma süresini ($4{,}62$ s) sağlarken, FLC ($6{,}09$ s) ve LUT ($6{,}28$ s) daha düşük aşım ($\%0{,}94$ ve $\%0{,}79$) ve daha küçük çubuk eğimi ($0{,}052$ rad) vermiştir. Parametre değişimi ($\pm\%20$) testlerinde PID çubuk boyu $+\%20$ senaryosunda doğrusal kararsızlıkla düşerken, FLC ve LUT tüm senaryolarda kararlı kalmıştır.
+
+\addabstract{Abstract}
+This study addresses the cascade position control of a linear cart-pole inverted pendulum tracking a 1 m cart position step while balancing the rod upright. Nonlinear equations of motion are derived symbolically via the Euler-Lagrange formulation, linearized around the upright equilibrium, and validated against a physical Simscape Multibody model. Three continuous-time controllers sharing an identical cascade structure are designed and compared: PID-PID, Fuzzy Logic Control (FLC-FLC), and 2-D Look-Up Table (LUT-LUT) sampled on a $65\times65$ grid from the fuzzy control surfaces. The inner angle loop preserves the Passino and Yurkovich fuzzy PD rule base and membership functions while tuning only the scaling gains. Simulations are carried out in MATLAB R2026b and Simulink. On the nominal 1 m step, PID achieves the shortest settling time ($4.62$ s), whereas FLC ($6.09$ s) and LUT ($6.28$ s) yield lower overshoot ($0.94\%$ and $0.79\%$) and smaller rod lean ($0.052$ rad). Under $\pm20\%$ plant parameter variations, PID loses linear stability when rod length increases by $20\%$, while FLC and LUT remain stable across all variations.
+
+\section{Giriş ve Problem Tanımı}
+
+Ters sarkaç (araba-sarkaç) sistemi, açık çevrimde kararsız, doğrusal olmayan, eksik eyleyicili (underactuated) ve minimum-faz olmayan (non-minimum phase) dinamikleri nedeniyle kontrol mühendisliğinde temel bir kıyaslama problemidir \cite{passino1998}. Bu çalışmanın amacı, doğrusal ray üzerinde hareket eden arabaya etkiyen yatay $F$ kuvveti ile araba konumunu $1\ \text{m}$ basamak referansına taşırken çubuğu dik konumda ($\theta = 0$) dengede tutmak ve bu görevde PID, Bulanık Mantık Denetleyici (FLC) ve Arama Tablosu (LUT) denetleyicilerinin başarımlarını adil bir kaskad mimari altında karşılaştırmaktır.
+
+Tüm denetleyiciler aynı eyleyici sınırı ($\pm 20\ \text{N}$ doyum ve $100\ \text{rad/s}$ kutuplu birinci dereceden gecikme) ve aynı benzetim koşulları altında sınanmıştır. Adil karşılaştırma için ortak tasarım hedefleri: yüzde aşım $\%OS \le \%10$, $\%2$ bandında oturma süresi $t_s \le 7\ \text{s}$, komut kuvveti $|u_{\text{cmd}}| \le 20\ \text{N}$ (uzun süreli doyum olmadan) ve çubuk açısı $|\theta| \le 0{,}35\ \text{rad}$ olarak belirlenmiştir. Tüm modeller MATLAB R2026b, Simulink, Fuzzy Logic Toolbox, Control System Toolbox, Symbolic Math Toolbox, Simscape ve Simscape Multibody araç kutuları ile geliştirilmiştir \cite{mathworks2026}.
+
+\section{Sistem Modelleme ve Kontrolsüz Yanıt}
+
+\subsection{Euler-Lagrange Dinamik Modeli}
+
+Araba kütlesi $M = 1{,}0\ \text{kg}$, düzgün çubuk kütlesi $m = 0{,}5\ \text{kg}$, çubuk yarı uzunluğu $l = 0{,}5\ \text{m}$ (toplam uzunluk $2l = 1{,}0\ \text{m}$) ve yerçekimi ivmesi $g = 9{,}8\ \text{m/s}^2$ olarak alınmıştır \cite{passino1998}. Genelleştirilmiş koordinatlar araba konumu $p$ ve düşeyden saat yönünde ölçülen çubuk açısı $\theta$ olup durum vektörü $x = [p,\ \dot{p},\ \theta,\ \dot{\theta}]^T$ biçimindedir. Çubuk kütle merkezinin konumu $(p + l\sin\theta,\ l\cos\theta)$ ve eylemsizlik momenti $I = m(2l)^2/12 = ml^2/3$ olmak üzere toplam kinetik enerji $T$ ve potansiyel enerji $V$:
+\begin{align}
+T &= \frac{1}{2}(M+m)\dot{p}^2 + ml\dot{p}\dot{\theta}\cos\theta + \frac{2}{3}ml^2\dot{\theta}^2, \label{eq:T} \\
+V &= mgl\cos\theta \label{eq:V}
+\end{align}
+olarak yazılır. Arabaya uygulanan kontrol kuvveti $F$ ve çubuk ucuna etkiyen yatay bozucu itme kuvveti $F_d$ için genelleştirilmiş kuvvet vektörü $Q = [F + F_d,\ 2l F_d \cos\theta]^T$ olur. Lagrange denklemlerinden $\frac{d}{dt}(\partial L/\partial \dot{q}) - \partial L/\partial q = Q$ ($L = T - V$) doğrusal olmayan hareket denklemleri sembolik olarak (\texttt{derive\_linear\_pendulum.m}) türetilmiştir:
+\begin{align}
+(M+m)\ddot{p} + ml\ddot{\theta}\cos\theta - ml\dot{\theta}^2\sin\theta &= F + F_d, \label{eq:eom1} \\
+ml\ddot{p}\cos\theta + \frac{4}{3}ml^2\ddot{\theta} - mgl\sin\theta &= 2lF_d\cos\theta. \label{eq:eom2}
+\end{align}
+
+\subsection{Doğrusallaştırma ve Sistem Özellikleri}
+
+Dik denge noktası ($x = 0,\ F = 0,\ F_d = 0$) etrafında doğrusallaştırılmış durum-uzayı modeli $\dot{x} = Ax + BF$:
+\begin{equation}
+A = \begin{bmatrix}
+0 & 1 & 0 & 0 \\
+0 & 0 & -\dfrac{3mg}{4M+m} & 0 \\
+0 & 0 & 0 & 1 \\
+0 & 0 & \dfrac{3(M+m)g}{l(4M+m)} & 0
+\end{bmatrix}, \quad
+B = \begin{bmatrix}
+0 \\ \dfrac{4}{4M+m} \\ 0 \\ -\dfrac{3}{l(4M+m)}
+\end{bmatrix}. \label{eq:lin}
+\end{equation}
+Nominal parametreler için $A$ matrisinin özdeğerleri $\lambda_{1,2} = 0$, $\lambda_3 = +4{,}427\ \text{rad/s}$ ve $\lambda_4 = -4{,}427\ \text{rad/s}$'dir. Sağ yarı düzlemdeki $+4{,}43\ \text{rad/s}$ kutbu sistemin açık çevrimde kararsız olduğunu gösterir. Ayrıca çubuk açısından araba konumuna geçişte $z = \sqrt{3g/(4l)} = 3{,}83\ \text{rad/s}$ konumunda bir sağ yarı düzlem sıfırı bulunur; bu minimum-faz olmayan davranış nedeniyle araba sağa ilerlemeden önce çubuğu sağa yatırmak için kısa süreli sola ters yönelim (undershoot) yapar.
+
+\subsection{Simscape Multibody Fiziksel Modeli}
+
+Denklem tabanlı tesisin (\texttt{linear\_plant.slx}) yanında aynı kapı ve işaret sözleşmesine sahip ikinci bir tesis çeşidi olarak Simscape Multibody modeli (\texttt{multibody\_plant.slx}) kurulmuştur. Mekanizma, Mechanics Explorer varsayılan eksen düzenine uygun olarak $X$-$Z$ düzleminde ($Z$ yukarı, yerçekimi $[0,0,-g]$) tanımlanmış; araba prizmatik mafsal, çubuk ise $-Y$ ekseninde döner mafsal ile bağlanmıştır. Doğrulama testinde her iki tesis aynı basamak girişi altında $10^{-12}$ mertebesinde özdeş yörüngeler üretmiştir. R2026b sürümünde eski \texttt{VR Sink} blokları kaldırıldığı ve Linux ortamında Unreal Engine blokları desteklenmediği için üç boyutlu görselleştirme Simscape Multibody Mechanics Explorer üzerinden sağlanmıştır.
+
+\subsection{Kontrolsüz Sistem Yanıtı}
+
+Kontrolsüz yanıtı gözlemlemek için \texttt{open\_loop} çeşidi ile $t = 1\ \text{s}$ anında $1\ \text{N}$ basamak kuvveti uygulanmıştır. Şekil~\ref{fig:open_loop}'da görüldüğü gibi araba hızla sürüklenirken çubuk açısı büyüyerek $|\theta| > \pi/2$ sınırını aşmakta ve izleme bloğu (\texttt{monitor}) benzetimi düşme bayrağıyla durdurmaktadır. Bu nedenle kontrolsüz satırda $\%OS$, $t_r$, $t_s$ ve $e_{ss}$ metrikleri tanımsızdır ve sistem kararlılaştırıcı kapalı çevrim kontrol gerektirir.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\columnwidth]{../results/comparison/open_loop.png}
+\caption{Kontrolsüz sistemin $1\ \text{N}$ kuvvet basamağına açık çevrim yanıtı (çubuk devrilir).}
+\label{fig:open_loop}
+\end{figure}
+
+\section{Denetleyici Tasarımları}
+
+\subsection{Ortak Kaskad Mimari}
+
+Üç denetleyici de aynı iç-dış kaskad yapısını paylaşır:
+\begin{itemize}
+\item \textbf{Dış konum döngüsü:} Konum hatası $e_x = p_{\text{ref}} - p$ ve değişimi $\dot{e}_x = -\dot{p}$ girdilerinden $\pm 0{,}3\ \text{rad}$ ile sınırlandırılmış açı referansı $\theta_{\text{ref}}$ üretir. Hedef sağda iken ($e_x > 0$) çubuğun sağa eğilmesi ($\theta_{\text{ref}} > 0$) gerekir.
+\item \textbf{İç açı döngüsü:} Açı hatası $e = \theta_{\text{ref}} - \theta$ ve değişimi $\dot{e} = -\dot{\theta}$ girdilerinden araba kuvvet komutu $u_{\text{cmd}}$ üretir. İç döngü dış döngüden belirgin biçimde hızlı seçilmiştir.
+\end{itemize}
+
+\subsection{PID Kaskad Denetleyici}
+
+Türev terimleri ölçüm türevine uygulanarak (derivative on measurement) referans basamağında türev sıçraması önlenmiştir:
+\begin{align}
+\theta_{\text{ref}} &= \mathrm{sat}_{0.3}\!\left(K_{p,o} e_x + K_{i,o}\!\int e_x\,dt + K_{d,o}(-\dot{p})\right), \\
+u_{\text{cmd}} &= -\!\left(K_{p,i} e + K_{i,i}\!\int e\,dt + K_{d,i}(-\dot{\theta})\right).
+\end{align}
+Tasarım iki aşamada yapılmıştır \cite{ogata2010}: Önce doğrusallaştırılmış model üzerinde \texttt{pidtune} ile iç döngü $15\ \text{rad/s}$ geçiş frekansında ayarlanmış ($K_{p,i}=67{,}9$, $K_{i,i}=96{,}5$, $K_{d,i}=11{,}9$), ardından kapalı iç döngü etrafında dış döngü için ızgara araması ve doğrusal olmayan doğrulama (\texttt{tune\_pid\_cascade.m}) yapılmıştır. Kuvvetten konuma yol zaten iki integralleyici içerdiğinden dış döngüdeki integral terimi $57\ \text{s}$'lik yavaş bir kuyruk bırakmıştır; bu nedenle dış döngü PD olarak ($K_{p,o}=0{,}07$, $K_{i,o}=0$, $K_{d,o}=0{,}13$) seçilmiştir.
+
+\subsection{Bulanık Mantık Denetleyici (FLC)}
+
+Her iki bulanık çıkarım sistemi güncel MATLAB API fonksiyonlarıyla (\texttt{mamfis}, \texttt{addInput}, \texttt{addOutput}, \texttt{addMF}, \texttt{addRule}) Mamdani yapısında kurulmuştur: \texttt{min} VE operatörü, \texttt{min} gerektirme, \texttt{sum} birleştirme ve ağırlık merkezi (\texttt{centroid}) durulaştırma. \texttt{sum} birleştirmesi Passino ve Yurkovich kitabındaki alan ağırlıklı ağırlık merkezi hesabını birebir yeniden üretir \cite{passino1998}.
+
+İç açı döngüsü (\texttt{linear\_angle.fis}), Ders 9 denetleyicisinin 5 üyelik fonksiyonu (\texttt{NL}, \texttt{NS}, \texttt{Z}, \texttt{PS}, \texttt{PL}) ve 25 kuralını değiştirmeden korur; yalnızca ölçekleme kazançları $g_0 = 2$, $g_1 = 0{,}1$, $h = 3$ olarak ayarlanmıştır. Dış konum döngüsü (\texttt{linear\_position.fis}), $[-1,1]$ girdi ve $[-1{,}5,1{,}5]$ çıktı evreninde 5 üyelik fonksiyonu ve sağa yatış işaretine uygun 25 kuralla ($g_0 = 0{,}15$, $g_1 = 0{,}4$, $h = 0{,}15$) oluşturulmuştur. Kural tabanları Tablo~\ref{tab:rules}'de, üyelik fonksiyonları ve kontrol yüzeyleri Şekil~\ref{fig:fis_inner} ve Şekil~\ref{fig:fis_outer}'da sunulmuştur.
+
+\begin{table}[htb]
+\caption{İç açı (\texttt{linear\_angle}) ve dış konum (\texttt{linear\_position}) bulanık kural tabanları (iç/dış çıktı biçiminde).}
+\label{tab:rules}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$e \setminus \dot{e}$ & NL & NS & Z & PS & PL \\
+\midrule
+NL & PL / NL & PL / NL & PL / NL & PS / NS & Z / Z \\
+NS & PL / NL & PL / NL & PS / NS & Z / Z & NS / PS \\
+Z  & PL / NL & PS / NS & Z / Z & NS / PS & NL / PL \\
+PS & PS / NS & Z / Z & NS / PS & NL / PL & NL / PL \\
+PL & Z / Z & NS / PS & NL / PL & NL / PL & NL / PL \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.49\columnwidth]{../results/fis/linear_angle_mf.png}\hfill
+\includegraphics[width=0.49\columnwidth]{../results/fis/linear_angle_surface.png}
+\caption{İç açı FIS (\texttt{linear\_angle}): üyelik fonksiyonları (sol) ve kontrol yüzeyi (sağ).}
+\label{fig:fis_inner}
+\end{figure}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=0.49\columnwidth]{../results/fis/linear_position_mf.png}\hfill
+\includegraphics[width=0.49\columnwidth]{../results/fis/linear_position_surface.png}
+\caption{Dış konum FIS (\texttt{linear\_position}): üyelik fonksiyonları (sol) ve kontrol yüzeyi (sağ).}
+\label{fig:fis_outer}
+\end{figure}
+
+\subsection{Arama Tablosu Denetleyici (LUT)}
+
+LUT kaskadında (\texttt{lut\_cascade.slx}) her iki bulanık denetleyici bloğu, aynı ölçekleme kazançları ve giriş kırpması korunarak iki boyutlu arama tablosu (\texttt{2-D Lookup Table}) ile değiştirilmiştir. Tablolar \texttt{build\_fis\_table.m} işleviyle her FIS'in girdi evreninde düzgün $N\times N$ ızgara noktalarında \texttt{evalfis} çağrılarak örneklenmiştir. Izgara çözünürlüğünün FLC'ye yakınsama üzerindeki etkisi $N \in \{5, 9, 17, 33, 65\}$ için incelenmiştir (Tablo~\ref{tab:lut} ve Şekil~\ref{fig:lut}). Kaba ızgaralarda ($N \le 33$) döngüler sıfır çevresindeki ilk hücre içinde çalıştığından FLC ile fark $16$–$42\ \text{mm}$'ye çıkmaktadır; $65\times 65$ ızgara en büyük konum farkını $7{,}5\ \text{mm}$'ye indirerek varsayılan çözüm olarak seçilmiştir.
+
+\begin{table}[htb]
+\caption{LUT ızgara çözünürlüğünün FLC izleme hatası ve basamak başarımına etkisi.}
+\label{tab:lut}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$N$ & $\max|\Delta p|$ (m) & $\max|\Delta u|$ (N) & $\%OS$ & $t_s$ (s) & $e_{ss}$ (m) \\
+\midrule
+5  & 0,0393 & 5,97 & 4,64 & 11,17 & $1{,}0\times 10^{-3}$ \\
+9  & 0,0393 & 5,97 & 4,63 & 11,17 & $9{,}9\times 10^{-4}$ \\
+17 & 0,0418 & 4,65 & 2,04 & 8,82  & $2{,}4\times 10^{-4}$ \\
+33 & 0,0165 & 3,02 & 0,95 & 6,37  & $5{,}4\times 10^{-5}$ \\
+65 & 0,0075 & 1,75 & 0,79 & 6,28  & $1{,}5\times 10^{-5}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\columnwidth]{../results/lut/lut_resolution.png}
+\caption{Farklı LUT ızgara boyutları için basamak yanıtının FLC ile karşılaştırması.}
+\label{fig:lut}
+\end{figure}
+
+\section{MATLAB/Simulink Mimarisi ve Araçlar}
+
+Üst düzey Simulink modeli \texttt{models/pendulum\_sim.slx}, \texttt{models/modules/} altındaki 11 alt sistem referansını birleştirir: \texttt{reference}, \texttt{actuator}, \texttt{disturbance}, \texttt{monitor}, iki tesis çeşidi (\texttt{linear\_plant}, \texttt{multibody\_plant}) ve beş denetleyici çeşidi (\texttt{fuzzy\_angle}, \texttt{open\_loop}, \texttt{fuzzy\_cascade}, \texttt{pid\_cascade}, \texttt{lut\_cascade}). Çözücü ayarlarında \texttt{ode45}, en büyük adım $10^{-3}\ \text{s}$, bağıl tolerans $10^{-6}$ ve ödev gereği \emph{Zero-crossing control: Disable All} seçilidir.
+
+Tüm rapor grafikleri ve tabloları \texttt{Scope} bloklarından değil, \texttt{To Workspace} kayıtlarından \texttt{scripts/export\_results.m} komutuyla tek seferde üretilir. Etkileşimli kullanım için \texttt{open\_pendulum\_sim.m} modeli varsayılanlarla açar; tuval üzerindeki anlık itme düğmeleri (\texttt{Push left}/\texttt{Push right}) ve kazanç sürgüsü (\texttt{push\_gain\_slider}) çalışma sırasında çubuk ucuna bozucu kuvvet uygular. Ayrıca denetleyici seçimi, parametre girişi ve grafik izleme sağlayan App Designer arayüzü (\texttt{pendulum\_app.mlapp}) geliştirilmiştir. Proje yapısı Tablo~\ref{tab:files}'de özetlenmiştir.
+
+\begin{table}[htb]
+\caption{Projede kullanılan başlıca MATLAB/Simulink dosyaları.}
+\label{tab:files}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Dosya / Dizin & Görev \\
+\midrule
+\texttt{models/pendulum\_sim.slx} & Ana modüler Simulink modeli ve canlı düğmeler \\
+\texttt{models/modules/*.slx} & Tesis, denetleyici, eyleyici, bozucu, izleme modülleri \\
+\texttt{fis/linear\_angle.fis} & Ders 9 iç açı bulanık çıkarım sistemi \\
+\texttt{fis/linear\_position.fis} & Dış konum bulanık çıkarım sistemi \\
+\texttt{src/plants/derive\_linear\_pendulum.m} & Sembolik Lagrange türetmesi ve doğrusallaştırma \\
+\texttt{src/sim/sim\_config.m}, \texttt{run\_simulation.m} & Merkezi deney yapılandırması ve çalıştırıcı \\
+\texttt{src/control/*.m} & FIS kurucuları, PID başlangıç ve LUT örnekleyici \\
+\texttt{src/analysis/*.m} & Basamak/itme metrikleri ve dışa aktarma işlevleri \\
+\texttt{scripts/export\_results.m} & Tüm rapor tablo ve grafiklerinin tek komutla üretimi \\
+\texttt{pendulum\_app.mlapp} & Etkileşimli App Designer denetim paneli \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Benzetim Sonuçları ve Dayanıklılık Analizi}
+
+\subsection{Nominal 1 m Basamak Karşılaştırması}
+
+Varsayılan deneyde sistem dik denge ve durgunluktan ($x_0 = 0$) başlar; $t = 1\ \text{s}$ anında $1\ \text{m}$ konum basamağı uygulanır ve $20\ \text{s}$ boyunca koşturulur. Elde edilen başarım ölçütleri Tablo~\ref{tab:comparison}'da, konum yanıtları Şekil~\ref{fig:step}'te, çubuk açısı ve eyleyici kuvveti Şekil~\ref{fig:angle_force}'ta verilmiştir.
+
+\begin{table*}[htb]
+\caption{1 m araba konumu basamak yanıtı için denetleyici başarım karşılaştırması.}
+\label{tab:comparison}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Denetleyici & $\%OS$ & $t_r$ (s) & $t_s$ (s) & $e_{ss}$ (m) & $\max|u|$ (N) & $\max|\theta|$ (rad) & Yorum \\
+\midrule
+Kontrolsüz & -- & -- & -- & -- & 1,00 & $>1{,}57$ & Kararsız ($+4{,}43\ \text{rad/s}$ kutbu), çubuk düşer \\
+PID & 1,90 & 2,99 & 4,62 & $1{,}5\times 10^{-5}$ & 4,78 & 0,127 & En hızlı oturma, en büyük eğim ve aşım \\
+FLC & 0,94 & 4,01 & 6,09 & $8{,}6\times 10^{-6}$ & 7,12 & 0,052 & Düşük aşım ve eğim, yüksek tepe kuvveti \\
+LUT ($65\times 65$) & 0,79 & 4,04 & 6,28 & $1{,}5\times 10^{-5}$ & 5,60 & 0,052 & FLC'yi yakından izler, daha yumuşak tepe kuvveti \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Üç kaskad da ortak hedefleri ($\%OS \le \%10$, $t_s \le 7\ \text{s}$, $|u| \le 20\ \text{N}$, $|\theta| \le 0{,}35\ \text{rad}$) rahatlıkla karşılamıştır. PID en kısa yükselme ($2{,}99\ \text{s}$) ve oturma süresini ($4{,}62\ \text{s}$) elde ederken çubuğu $0{,}127\ \text{rad}$ eğmektedir. FLC daha yumuşak açısal hareketle ($0{,}052\ \text{rad}$) aşımı $\%0{,}94$'e düşürür; ancak $3{,}83\ \text{rad/s}$ sağ yarı düzlem sıfırı FLC dış hız kazancını sınırlandırdığından sağlam bir bulanık ayar $5\ \text{s}$ altına inememiştir (bu sınır tesisin değil bulanık yapının kazanç sınırıdır, nitekim PID $4{,}62\ \text{s}$'de oturur). LUT ($65\times 65$), FLC yörüngesini $7{,}5\ \text{mm}$ içinde izlerken doğrusal aradeğerleme sayesinde tepe kuvvetini $7{,}12\ \text{N}$'dan $5{,}60\ \text{N}$'a düşürmüştür.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\columnwidth]{../results/comparison/step_response.png}
+\caption{PID, FLC ve LUT kaskadlarının 1 m araba konumu basamak yanıtı (başlangıçtaki ters yönelim minimum-faz olmayan sıfırın sonucudur).}
+\label{fig:step}
+\end{figure}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\columnwidth]{../results/comparison/angle_force.png}
+\caption{1 m basamak deneyinde çubuk açısı (üst) ve eyleyici kuvveti (alt).}
+\label{fig:angle_force}
+\end{figure}
+
+\subsection{Parametre Değişimi ve Bozucu İtme Dayanıklılığı}
+
+Nominal kazançlar değiştirilmeden iki dayanıklılık testi yapılmıştır: (i) $M$, $m$ ve $l$ parametrelerinin tek tek $\pm\%20$ değiştirilmesi (Tablo~\ref{tab:rob_params}), (ii) sistem oturduktan sonra $t = 10\ \text{s}$ anında çubuk ucuna $0{,}2\ \text{s}$ süreyle $1\ \text{N}$ ve $2\ \text{N}$ yatay itme uygulanması (Tablo~\ref{tab:rob_push} ve Şekil~\ref{fig:push}).
+
+\begin{table}[htb]
+\caption{Parametre değişimlerine ($\pm\%20$) karşı dayanıklılık ($\%OS$ ve $t_s$ [s]).}
+\label{tab:rob_params}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multirow{2}{*}{Senaryo} & \multicolumn{2}{c}{PID} & \multicolumn{2}{c}{FLC} & \multicolumn{2}{c}{LUT} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & $\%OS$ & $t_s$ & $\%OS$ & $t_s$ & $\%OS$ & $t_s$ \\
+\midrule
+Nominal & 1,90 & 4,62 & 0,94 & 6,09 & 0,79 & 6,28 \\
+$M\ -20\%$ & 1,88 & 4,58 & 1,04 & 6,10 & 0,92 & 6,26 \\
+$M\ +20\%$ & 3,00 & 7,49 & 0,86 & 6,08 & 0,67 & 6,30 \\
+$m\ -20\%$ & 1,89 & 4,59 & 1,00 & 6,09 & 0,85 & 6,27 \\
+$m\ +20\%$ & 1,92 & 4,65 & 0,90 & 6,09 & 0,73 & 6,29 \\
+$l\ -20\%$ & 1,91 & 4,59 & 0,91 & 6,13 & 0,79 & 6,31 \\
+$l\ +20\%$ & \multicolumn{2}{c}{düşer} & 1,13 & 6,00 & 0,82 & 6,22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tablo~\ref{tab:rob_params}, parametre belirsizliğinde belirgin bir ayrım ortaya koymaktadır. PID, $M +20\%$ senaryosunda $7{,}49\ \text{s}$ oturma süresine gerilemekte; $l +20\%$ senaryosunda ise kapalı çevrim doğrusal modelinde $+0{,}068\ \text{s}^{-1}$ konumunda kararsız bir kutup oluştuğundan $14{,}9\ \text{s}$'de devrilmektedir (bu düşüş eyleyici doyumu kaynaklı değil, doğrudan doğrusal kararsızlıktır). Buna karşılık FLC ve LUT, tüm $\pm\%20$ parametre değişimlerinde kararlılığını koruyarak oturma süresini sırasıyla $6{,}00$–$6{,}13\ \text{s}$ ve $6{,}22$–$6{,}31\ \text{s}$ dar aralığında tutmuştur.
+
+\begin{table}[htb]
+\caption{$t=10\ \text{s}$'de çubuk ucuna uygulanan itmelere yanıt (en büyük sapma $\Delta p_{\max}$ [m] ve $\%2$ toparlanma süresi $t_{\text{rec}}$ [s]).}
+\label{tab:rob_push}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multirow{2}{*}{İtme} & \multicolumn{2}{c}{PID} & \multicolumn{2}{c}{FLC} & \multicolumn{2}{c}{LUT} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+ & $\Delta p_{\max}$ & $t_{\text{rec}}$ & $\Delta p_{\max}$ & $t_{\text{rec}}$ & $\Delta p_{\max}$ & $t_{\text{rec}}$ \\
+\midrule
+1 N, 0,2 s & 0,54 & 5,81 & 0,75 & 7,89 & 0,75 & 8,10 \\
+2 N, 0,2 s & 1,07 & 6,14 & 1,77 & 11,44 & 1,77 & 12,40 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bozucu itme testlerinde ise (Tablo~\ref{tab:rob_push}, Şekil~\ref{fig:push}) üç denetleyici de $1\ \text{N}$ ve $2\ \text{N}$ itmelerden toparlanmıştır. Daha yüksek iç döngü bant genişliği sayesinde PID, $2\ \text{N}$ itmede daha az sapmış ($1{,}07\ \text{m}$) ve daha çabuk toparlanmıştır ($6{,}14\ \text{s}$); ancak bu sırada $0{,}02\ \text{s}$ süreyle eyleyici doyumuna girmiştir. FLC ve LUT ise doyum yaşamadan ($15{,}7\ \text{N}$ ve $14{,}9\ \text{N}$ tepe kuvvetiyle) $1{,}77\ \text{m}$ sapıp $11{,}44\ \text{s}$ ve $12{,}40\ \text{s}$'de referansa dönmüştür.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\columnwidth]{../results/robustness/push_response.png}
+\caption{$t = 10\ \text{s}$ anında uygulanan $2\ \text{N}$, $0{,}2\ \text{s}$ çubuk ucu itmesine araba konumu yanıtı.}
+\label{fig:push}
+\end{figure}
+
+\section{Sonuç}
+
+Bu çalışmada doğrusal ters sarkaç sistemi Euler-Lagrange ve Simscape Multibody ile modellenmiş; PID, FLC ve LUT kaskad denetleyicileri aynı benzetim ve eyleyici koşullarında karşılaştırılmıştır. Nominal basamak yanıtı ve bozucu itme bastırmada PID en hızlı tepkiyi verirken, fiziksel parametre belirsizliklerinde ($\pm\%20$) FLC ve LUT belirgin biçimde daha dayanıklı kalmıştır. $65\times 65$ ızgarada örneklenen LUT, FLC başarımını yüksek doğrulukla koruyarak gerçek zamanlı ve gömülü uygulamalarda hesaplama yükünü azaltan pratik bir alternatif sunmaktadır.
+
+\bibliographystyle{IEEEbib}
+\begin{kaynaklar}{10}
+
+\bibitem[1]{passino1998} K.~M.~Passino and S.~Yurkovich, {\em Fuzzy Control}, Addison-Wesley, Menlo Park, CA, 1998.
+
+\bibitem[2]{ogata2010} K.~Ogata, {\em Modern Control Engineering}, 5th ed., Prentice Hall, Upper Saddle River, NJ, 2010.
+
+\bibitem[3]{mathworks2026} The MathWorks, Inc., {\em MATLAB, Simulink, Fuzzy Logic Toolbox, and Simscape Multibody Documentation (R2026b)}, Natick, MA, 2026.
+
+\bibitem[4]{mkt421} MKT 421 Bulanık Mantığa Giriş Ders Notları, {\em Lecture 9: Inverted Pendulum} ve {\em Lecture 11: Lookup Table in Simulink}, Kocaeli Üniversitesi, 2026.
+
+\end{kaynaklar}
+
+\end{document}
