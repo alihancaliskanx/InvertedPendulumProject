@@ -26,6 +26,20 @@ classdef RunButtonTest < matlab.unittest.TestCase
             tc.verifyEqual(evalin('base', 'exist(''ctrl'', ''var'')'), 1);
         end
 
+        function directOpenWithoutPathsWorks(tc)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            saved_path = path();
+            tc.addTeardown(@() path(saved_path));
+            tc.addTeardown(@() bdclose('pendulum_sim'));
+            bdclose('pendulum_sim');
+            rmpath(fullfile(root, 'src', 'sim'));
+            tc.verifyEqual(exist('load_model_defaults', 'file'), 0);
+            load_system(fullfile(root, 'models', 'pendulum_sim.slx'));
+            set_param('pendulum_sim', 'SimulationCommand', 'update');
+            tc.verifyEqual(exist('load_model_defaults', 'file'), 2);
+            tc.verifyEqual(evalin('base', 'exist(''ctrl'', ''var'')'), 1);
+        end
+
         function keepsBaseWorkspaceValues(tc)
             assignin('base', 'ref_step', struct('step_time', 0.5, 'amplitude', 0.4));
             out = sim('pendulum_sim', 'StopTime', '2', 'EnablePacing', 'off');
