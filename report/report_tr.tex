@@ -170,7 +170,7 @@ $N$ & $\max|\Delta p|$ (m) & $\max|\Delta u|$ (N) & $\%OS$ & $t_s$ (s) & $e_{ss}
 
 Üst düzey Simulink modeli \texttt{models/pendulum\_sim.slx}, \texttt{models/modules/} altındaki 11 alt sistem referansını birleştirir: \texttt{reference}, \texttt{actuator}, \texttt{disturbance}, \texttt{monitor}, iki tesis çeşidi (\texttt{linear\_plant}, \texttt{multibody\_plant}) ve beş denetleyici çeşidi (\texttt{fuzzy\_angle}, \texttt{open\_loop}, \texttt{fuzzy\_cascade}, \texttt{pid\_cascade}, \texttt{lut\_cascade}). Çözücü ayarlarında \texttt{ode45}, en büyük adım $10^{-3}\ \text{s}$, bağıl tolerans $10^{-6}$ ve ödev gereği \emph{Zero-crossing control: Disable All} seçilidir.
 
-Tüm rapor grafikleri ve tabloları \texttt{Scope} bloklarından değil, \texttt{To Workspace} kayıtlarından \texttt{scripts/export\_results.m} komutuyla tek seferde üretilir. Etkileşimli kullanım için \texttt{open\_pendulum\_sim.m} modeli varsayılanlarla açar; tuval üzerindeki anlık itme düğmeleri (\texttt{Push left}/\texttt{Push right}) ve kazanç sürgüsü (\texttt{push\_gain\_slider}) çalışma sırasında çubuk ucuna bozucu kuvvet uygular. Ayrıca denetleyici seçimi, parametre girişi ve grafik izleme sağlayan App Designer arayüzü (\texttt{pendulum\_app.mlapp}) geliştirilmiştir. Proje yapısı Tablo~\ref{tab:files}'de özetlenmiştir.
+Tüm rapor grafikleri ve tabloları \texttt{Scope} bloklarından değil, \texttt{To Workspace} kayıtlarından \texttt{scripts/export\_results.m} komutuyla tek seferde üretilir. Etkileşimli kullanım için \texttt{open\_pendulum\_sim.m} modeli varsayılanlarla açar; tuval üzerindeki anlık itme düğmeleri (\texttt{Push left}/\texttt{Push right}) ve kazanç sürgüsü (\texttt{push\_gain\_slider}) çalışma sırasında çubuk ucuna bozucu kuvvet uygular. Ayrıca denetleyici seçimi, parametre girişi ve grafik izleme sağlayan App Designer arayüzü (\texttt{pendulum\_app.m}) geliştirilmiştir. Proje yapısı Tablo~\ref{tab:files}'de özetlenmiştir.
 
 \begin{table}[htb]
 \caption{Projede kullanılan başlıca MATLAB/Simulink dosyaları.}
@@ -191,7 +191,7 @@ Dosya / Dizin & Görev \\
 \texttt{src/control/*.m} & FIS kurucuları, PID başlangıç ve LUT örnekleyici \\
 \texttt{src/analysis/*.m} & Basamak/itme metrikleri ve dışa aktarma işlevleri \\
 \texttt{scripts/export\_results.m} & Tüm rapor tablo ve grafiklerinin tek komutla üretimi \\
-\texttt{pendulum\_app.mlapp} & Etkileşimli App Designer denetim paneli \\
+\texttt{pendulum\_app.m} & Etkileşimli App Designer denetim paneli \\
 \bottomrule
 \end{tabular}
 \end{table}
