@@ -39,6 +39,30 @@ classdef ResultsExportTest < matlab.unittest.TestCase
                 verify_light_background(tc, fullfile(folder, fis.Name + "_mf.png"));
             end
         end
+
+        function robustnessExportWritesTables(tc)
+            folder = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            [P, D] = export_robustness(folder);
+            for file = ["robustness_params.csv" "robustness_params.tex" ...
+                    "robustness_push.csv" "robustness_push.tex" "push_response.png"]
+                tc.verifyTrue(isfile(fullfile(folder, file)), file);
+            end
+            tc.verifyEqual(height(P), 21);
+            tc.verifyEqual(height(D), 6);
+            unstable_rows = P(P.Unstable, :);
+            tc.verifyEqual(height(unstable_rows), 1);
+            tc.verifyEqual(unstable_rows.Controller, "pid_cascade");
+            tc.verifyEqual(unstable_rows.Scenario, "l +20 %");
+
+            param_lines = strtrim(readlines(fullfile(folder, 'robustness_params.tex')));
+            tc.verifyEqual(nnz(endsWith(param_lines, "\\")), 7);
+            tc.verifyEqual(nnz(contains(param_lines, "fell")), 1);
+
+            push_lines = strtrim(readlines(fullfile(folder, 'robustness_push.tex')));
+            tc.verifyEqual(nnz(endsWith(push_lines, "\\")), 2);
+
+            verify_light_background(tc, fullfile(folder, 'push_response.png'));
+        end
     end
 end
 

@@ -57,4 +57,4 @@ matlab -batch "addpath(pwd); add_project_paths; build_artifacts; suite = runtest
 matlab -batch "addpath(pwd); add_project_paths; export_results"
 ```
 
-`export_results` writes the comparison of the uncontrolled system and the PID, FLC and LUT cascades on the 1 m step (`results/comparison/`: CSV and LaTeX table rows, step response, angle and force, open-loop fall), the membership functions, control surfaces and rule tables of both FIS (`results/fis/`) and the LUT grid resolution study (`results/lut/`). `tune_pid_cascade` reruns the PID gain search into `results/tuning/`.
+`export_results` writes the comparison of the uncontrolled system and the PID, FLC and LUT cascades on the 1 m step (`results/comparison/`: CSV and LaTeX table rows, step response, angle and force, open-loop fall), the membership functions, control surfaces and rule tables of both FIS (`results/fis/`), the LUT grid resolution study (`results/lut/`) and the parameter-variation and tip-push robustness study (`results/robustness/`). `tune_pid_cascade` reruns the PID gain search into `results/tuning/`.
