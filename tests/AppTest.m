@@ -28,7 +28,21 @@ classdef AppTest < matlab.unittest.TestCase
 
             app.resetDefaults();
             tc.verifyEqual(app.buildConfig().controller.name, "fuzzy_cascade");
-            tc.verifyEmpty(app.buildConfig().disturbance.pushes);
+            tc.verifyEqual(app.buildConfig().disturbance.pushes, [10 2 0.2], 'AbsTol', 1e-12);
+        end
+
+        function liveStepRespondsImmediatelyToPush(tc)
+            app = pendulum_app("off");
+            tc.addTeardown(@() delete(app));
+
+            app.StepAmplitudeField.Value = 0;
+            app.PushForceField.Value = 2.0;
+            app.triggerPush(1);
+            for k = 1:10
+                state = app.stepLive(0.025);
+            end
+            tc.verifyGreaterThan(abs(state(3)), 0.01);
+            tc.verifyLessThan(abs(state(3)), pi/2);
         end
 
         function runsSimulationAndUpdatesPlots(tc)
@@ -37,6 +51,7 @@ classdef AppTest < matlab.unittest.TestCase
 
             app.ControllerDropDown.Value = 'pid_cascade';
             app.StopTimeField.Value = 12;
+            app.PushForceField.Value = 0;
             res = app.runCurrent();
 
             tc.verifyFalse(res.fallen);

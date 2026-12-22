@@ -11,8 +11,8 @@ mon = sim_config("linear").monitor;
 mon.track_limit = 100;
 assignin('base', 'mon', mon);
 open_system('pendulum_sim');
-set_param('pendulum_sim', 'StopTime', 'inf');
-% Leave the saved file at the 20 s of the step experiment; without this,
-% closing the model asks to save the infinite stop time.
+set_param('pendulum_sim', 'StopTime', 'inf', 'MaxStep', '5e-3');
+% Leave the saved file at the 20 s / 1e-3 s of the step experiment; without this,
+% closing the model asks to save the interactive settings.
 set_param('pendulum_sim', 'Dirty', 'off');
 end
