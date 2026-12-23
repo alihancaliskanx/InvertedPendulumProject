@@ -10,10 +10,10 @@
 \title{Doğrusal Ters Sarkaç Sisteminin PID, Bulanık Mantık ve Arama Tablosu Denetleyicileri ile Kaskad Konum Kontrolü ve Dayanıklılık Karşılaştırması\\
 Cascade Position Control and Robustness Comparison of a Linear Inverted Pendulum Using PID, Fuzzy Logic, and Look-Up Table Controllers}
 
-\name{{\em Alihan Çalışkan (220223065), [İkinci Yazar Ad Soyad] ([Öğrenci No 2])}}
+\name{{\em Alihan Çalışkan (220223065), Nisan İrem FİLAT (230223058)}}
 \address{Mekatronik Mühendisliği Bölümü, Kocaeli Üniversitesi \\
 MKT 421 Bulanık Mantığa Giriş Dönem Projesi \\
-{\small \tt 220223065@kocaeli.edu.tr, [eposta2@kocaeli.edu.tr]}}
+{\small \tt 220223065@kocaeli.edu.tr, 230223058@kocaeli.edu.tr}}
 
 \begin{document}
 \maketitle
@@ -172,7 +172,7 @@ $N$ & $\max|\Delta p|$ (m) & $\max|\Delta u|$ (N) & $\%OS$ & $t_s$ (s) & $e_{ss}
 
 Tüm rapor grafikleri ve tabloları \texttt{Scope} bloklarından değil, \texttt{To Workspace} kayıtlarından \texttt{scripts/export\_results.m} komutuyla tek seferde üretilir. Etkileşimli kullanım için \texttt{open\_pendulum\_sim.m} modeli varsayılanlarla açar; tuval üzerindeki anlık itme düğmeleri (\texttt{Push left}/\texttt{Push right}) ve kazanç sürgüsü (\texttt{push\_gain\_slider}) çalışma sırasında çubuk ucuna bozucu kuvvet uygular. Ayrıca denetleyici seçimi, parametre girişi ve grafik izleme sağlayan App Designer arayüzü (\texttt{pendulum\_app.m}) geliştirilmiştir. Proje yapısı Tablo~\ref{tab:files}'de özetlenmiştir.
 
-\begin{table}[htb]
+\begin{table*}[t]
 \caption{Projede kullanılan başlıca MATLAB/Simulink dosyaları.}
 \label{tab:files}
 \centering
@@ -194,7 +194,7 @@ Dosya / Dizin & Görev \\
 \texttt{pendulum\_app.m} & Etkileşimli App Designer denetim paneli \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \section{Benzetim Sonuçları ve Dayanıklılık Analizi}
 
@@ -294,6 +294,10 @@ Bozucu itme testlerinde ise (Tablo~\ref{tab:rob_push}, Şekil~\ref{fig:push}) ü
 \section{Sonuç}
 
 Bu çalışmada doğrusal ters sarkaç sistemi Euler-Lagrange ve Simscape Multibody ile modellenmiş; PID, FLC ve LUT kaskad denetleyicileri aynı benzetim ve eyleyici koşullarında karşılaştırılmıştır. Nominal basamak yanıtı ve bozucu itme bastırmada PID en hızlı tepkiyi verirken, fiziksel parametre belirsizliklerinde ($\pm\%20$) FLC ve LUT belirgin biçimde daha dayanıklı kalmıştır. $65\times 65$ ızgarada örneklenen LUT, FLC başarımını yüksek doğrulukla koruyarak gerçek zamanlı ve gömülü uygulamalarda hesaplama yükünü azaltan pratik bir alternatif sunmaktadır.
+
+\section{Yapay Zekâ Kullanım Beyanı}
+
+Bu projede yapay zekâ araçları yardımcı olarak kullanılmıştır: Anthropic Claude (Claude Code) ve Google Gemini (Antigravity). Bu araçlar MATLAB kodunun, Simulink modellerini kuran betiklerin, otomatik testlerin ve rapor metninin taslaklarının hazırlanmasında kullanılmıştır. Tasarım hedefleri ve kararları grup tarafından belirlenmiş; üretilen kod ve sonuçlar otomatik testler ve benzetimlerle kontrol edilmiştir. Raporda sunulan tüm denklem, kod ve sonuçların sorumluluğu gruba aittir.
 
 \bibliographystyle{IEEEbib}
 \begin{kaynaklar}{10}
