@@ -418,6 +418,10 @@ add_variant(sys, 'plant', {'u_act', 'Fd'}, {'state'}, {
     'linear_plant', 'PLANT == 1'
     'multibody_plant', 'PLANT == 2'
     });
+% Only propagation around the integrator loop of linear_plant sizes its state,
+% and other blocks in the harness can make it a 1-D vector; the logging expects
+% the 4x1 column.
+set_param([sys '/plant/state'], 'PortDimensions', '[4 1]');
 add_variant(sys, 'controller', {'state', 'pos_ref'}, {'u_cmd', 'ref'}, {
     'fuzzy_angle', 'CONTROLLER == 1'
     'open_loop', 'CONTROLLER == 2'
@@ -430,11 +434,13 @@ for name = {'actuator', 'disturbance', 'reference', 'monitor'}
         'ReferencedSubsystem', name{1});
 end
 % The push buttons set live_push while they are held, and the slider sets
-% push_gain; their product adds to the push schedule. At 1 N a click of
-% 0.1-0.3 s is recovered, while holding a button for about a second can drive
-% the cart off the track.
+% push_gain; their product, lengthened by push_hold to at least 0.2 s, adds to
+% the push schedule. At 1 N a click of 0.1-0.3 s is recovered, while holding a
+% button for about a second can drive the cart off the track.
 add_block('simulink/Sources/Constant', [sys '/live_push'], 'Value', '0');
 add_block('simulink/Math Operations/Gain', [sys '/push_gain'], 'Gain', '1');
+add_block('simulink/Ports & Subsystems/Subsystem', [sys '/push_hold']);
+make_push_hold([sys '/push_hold']);
 add_block('simulink/Math Operations/Sum', [sys '/push_total'], 'Inputs', '++');
 add_block('simulink_hmi_blocks/Slider', [sys '/push_gain_slider'], 'Limits', [0 1 10], ...
     'Position', [0 0 300 100]);
@@ -458,7 +464,8 @@ connect(sys, {
     'actuator/1', 'plant/1'
     'disturbance/1', 'push_total/1'
     'live_push/1', 'push_gain/1'
-    'push_gain/1', 'push_total/2'
+    'push_gain/1', 'push_hold/1'
+    'push_hold/1', 'push_total/2'
     'push_total/1', 'plant/2'
     'plant/1', 'controller/1'
     'reference/1', 'controller/2'
@@ -494,6 +501,59 @@ set_param(sys, 'Solver', 'ode45', 'MaxStep', '1e-3', 'RelTol', '1e-6', 'StopTime
 % has no Simscape settings. The Multibody Explorer is the 3D view of the run.
 attachComponent(getActiveConfigSet(sys), SSC.SimscapeCC);
 set_param(sys, 'SimMechanicsOpenEditorOnUpdate', 'on');
+end
+
+function make_push_hold(sys)
+% A quick click on a dashboard button can reach the model for a single solver
+% step. Every press therefore pushes for at least 0.2 s from the first step
+% that sees it, and a longer press ends on release. The Memory blocks keep the
+% values of the previous major step; a discrete-rate block would add sample
+% hits and shift the solver steps of every run, pushed or not.
+delete_line(find_system(sys, 'SearchDepth', 1, 'FindAll', 'on', 'Type', 'line'));
+delete_block([sys '/In1']);
+delete_block([sys '/Out1']);
+add_block('simulink/Ports & Subsystems/In1', [sys '/push']);
+add_block('simulink/Sources/Clock', [sys '/clock']);
+add_block('simulink/Logic and Bit Operations/Compare To Zero', [sys '/pressed'], 'relop', '~=');
+add_block('simulink/Discrete/Memory', [sys '/was_pressed']);
+add_block('simulink/Logic and Bit Operations/Logical Operator', [sys '/was_released'], 'Operator', 'NOT');
+add_block('simulink/Logic and Bit Operations/Logical Operator', [sys '/press_start'], 'Operator', 'AND');
+add_block('simulink/Math Operations/Bias', [sys '/min_push_end'], 'Bias', '0.2');
+on_nonzero = {'Criteria', 'u2 ~= 0'};
+add_block('simulink/Signal Routing/Switch', [sys '/hold_end'], on_nonzero{:});
+add_block('simulink/Discrete/Memory', [sys '/last_hold_end']);
+add_block('simulink/Logic and Bit Operations/Relational Operator', [sys '/holding'], 'Operator', '<');
+add_block('simulink/Logic and Bit Operations/Logical Operator', [sys '/active'], 'Operator', 'OR');
+add_block('simulink/Signal Routing/Switch', [sys '/push_value'], on_nonzero{:});
+add_block('simulink/Discrete/Memory', [sys '/last_push_value']);
+add_block('simulink/Sources/Constant', [sys '/no_push'], 'Value', '0');
+add_block('simulink/Signal Routing/Switch', [sys '/hold'], on_nonzero{:});
+add_block('simulink/Ports & Subsystems/Out1', [sys '/held_push']);
+connect(sys, {
+    'push/1', 'pressed/1'
+    'pressed/1', 'was_pressed/1'
+    'was_pressed/1', 'was_released/1'
+    'pressed/1', 'press_start/1'
+    'was_released/1', 'press_start/2'
+    'clock/1', 'min_push_end/1'
+    'min_push_end/1', 'hold_end/1'
+    'press_start/1', 'hold_end/2'
+    'last_hold_end/1', 'hold_end/3'
+    'hold_end/1', 'last_hold_end/1'
+    'clock/1', 'holding/1'
+    'hold_end/1', 'holding/2'
+    'pressed/1', 'active/1'
+    'holding/1', 'active/2'
+    'push/1', 'push_value/1'
+    'push/1', 'push_value/2'
+    'last_push_value/1', 'push_value/3'
+    'push_value/1', 'last_push_value/1'
+    'push_value/1', 'hold/1'
+    'active/1', 'hold/2'
+    'no_push/1', 'hold/3'
+    'hold/1', 'held_push/1'
+    });
+Simulink.BlockDiagram.arrangeSystem(sys);
 end
 
 function add_scopes(sys)

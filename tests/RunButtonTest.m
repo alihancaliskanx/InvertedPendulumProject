@@ -59,6 +59,24 @@ classdef RunButtonTest < matlab.unittest.TestCase
             tc.verifyError(@() load_model_defaults(), 'pendulum:badWorkspaceVariable');
         end
 
+        function acceptsOtherLutGridSize(tc)
+            vars = model_variables(sim_config("linear"));
+            assignin('base', 'lut_inner', build_fis_table(vars.fis_inner, 33));
+            assignin('base', 'lut_outer', build_fis_table(vars.fis_outer, 33));
+            assignin('base', 'CONTROLLER', 5);
+            out = sim('pendulum_sim', 'StopTime', '2', 'EnablePacing', 'off');
+            tc.verifyEqual(out.tout(end), 2);
+            tc.verifySize(evalin('base', 'lut_inner.table'), [33 33]);
+        end
+
+        function rejectsLutTableNotMatchingBreakpoints(tc)
+            vars = model_variables(sim_config("linear"));
+            lut = build_fis_table(vars.fis_inner, 33);
+            lut.table = lut.table(1:32, :);
+            assignin('base', 'lut_inner', lut);
+            tc.verifyError(@() load_model_defaults(), 'pendulum:badWorkspaceVariable');
+        end
+
         function rejectsMisspelledStructField(tc)
             assignin('base', 'ctrl', struct('g0', 2, 'g1', 0.1, 'H', 3));
             tc.verifyError(@() load_model_defaults(), 'pendulum:badWorkspaceVariable');
@@ -171,6 +189,36 @@ classdef RunButtonTest < matlab.unittest.TestCase
             tc.verifyEqual([min(fd(out.tout > 1.01)) max(fd(out.tout > 1.01))], [3 3]);
         end
 
+        function shortClickPushesForMinimumTime(tc)
+            s = simulation('pendulum_sim');
+            tc.addTeardown(@() end_run(s));
+            s = setModelParameter(s, 'StopTime', '2', 'EnablePacing', 'off');
+            step(s, 'PauseTime', 1);
+            s = setBlockParameter(s, 'pendulum_sim/live_push', 'Value', '1');
+            step(s, 'NumberOfSteps', 1);
+            s = setBlockParameter(s, 'pendulum_sim/live_push', 'Value', '0');
+            step(s, 'PauseTime', 2);
+            [start, duration, values] = live_push_span(tc, s.SimulationOutput);
+            tc.verifyEqual(start, 1, 'AbsTol', 2e-3);
+            tc.verifyEqual(duration, 0.2, 'AbsTol', 1e-3);
+            tc.verifyEqual(values, 1);
+        end
+
+        function heldPushEndsOnRelease(tc)
+            s = simulation('pendulum_sim');
+            tc.addTeardown(@() end_run(s));
+            s = setModelParameter(s, 'StopTime', '2.5', 'EnablePacing', 'off');
+            step(s, 'PauseTime', 1);
+            s = setBlockParameter(s, 'pendulum_sim/live_push', 'Value', '1');
+            step(s, 'PauseTime', 1.5);
+            s = setBlockParameter(s, 'pendulum_sim/live_push', 'Value', '0');
+            step(s, 'PauseTime', 2.5);
+            [start, duration, values] = live_push_span(tc, s.SimulationOutput);
+            tc.verifyEqual(start, 1, 'AbsTol', 2e-3);
+            tc.verifyEqual(duration, 0.5, 'AbsTol', 1e-3);
+            tc.verifyEqual(values, 1);
+        end
+
         function gainSliderSetsPushGain(tc)
             load_system('pendulum_sim');
             binding = get_param('pendulum_sim/push_gain_slider', 'Binding');
@@ -203,6 +251,18 @@ end
 
 function clear_base(names)
 evalin('base', ['clear ' strjoin(names', ' ')]);
+end
+
+function [start, duration, values] = live_push_span(tc, out)
+% Start and length of the single push in fd_log; the push ends at the first
+% logged step without it.
+fd = out.fd_log(:);
+on = find(fd ~= 0);
+tc.assertNotEmpty(on);
+tc.verifyTrue(all(diff(on) == 1));
+start = out.tout(on(1));
+duration = out.tout(on(end) + 1) - start;
+values = unique(fd(on));
 end
 
 function end_run(s)

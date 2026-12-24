@@ -17,6 +17,18 @@ classdef LutCascadeTest < matlab.unittest.TestCase
             end
         end
 
+        function tableFollowsFisChanges(tc)
+            fis = readfis("linear_angle.fis");
+            a = build_fis_table(fis, 9);
+            fis.Outputs(1).MembershipFunctions(5).Parameters = [0 20 30];
+            b = build_fis_table(fis, 9);
+            [i, j] = ndgrid(1:9, 1:9);
+            expected = reshape(evalfis(fis, [b.bp1(i(:))' b.bp2(j(:))']), 9, 9);
+            tc.verifyEqual(b.table, expected, 'AbsTol', 1e-12);
+            tc.verifyNotEqual(b.table, a.table);
+            tc.verifySize(build_fis_table(fis, 5).table, [5 5]);
+        end
+
         function tooFewGridPointsRejected(tc)
             tc.verifyError(@() build_fis_table(readfis("linear_angle.fis"), 1), ...
                 'MATLAB:validators:mustBeGreaterThanOrEqual');

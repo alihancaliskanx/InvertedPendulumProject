@@ -15,15 +15,17 @@ From the repository folder in MATLAB:
 open_pendulum_sim
 ```
 
-To use the interactive App Designer control panel instead:
+To use the interactive App Designer app instead:
 
 ```matlab
 pendulum_app
 ```
 
+`pendulum_app.mlapp` opens in App Designer (`appdesigner('pendulum_app.mlapp')`). It runs the cascades live in a 3D view of the Simscape cart-pole, with single pushes, light and dark themes, editable PID, FLC and LUT gains and a stability readout; it also compares the three cascades in the format of the report, shows the membership functions, rule table and control surface of both fuzzy controllers with the current operating point, and shows the LUT, robustness and model results. Its source in App Designer's code layout is `app/pendulum_app.m`; after editing that file, rebuild the app with `build_app`.
+
 Press Run. When MATLAB has a Java runtime, `open_pendulum_sim` sets `PLANT = 2`, the Simscape Multibody cart-pole, so the Multibody Explorer opens and shows the run in 3D; otherwise it sets `PLANT = 1`, the equation-based plant. Both plants give the same trajectories, and `PLANT` can be changed after `open_pendulum_sim`. Missing parameters are filled in from `sim_config("linear")`; variables already in the base workspace are kept, so they can be changed before pressing Run. The first run in a MATLAB session compiles the model and takes one to two minutes before the simulation starts. Double-click the Scopes `position`, `angle`, `force` and `push` to watch the signals in real time.
 
-While the model runs, the buttons `<< Push left` and `Push right >>` on the canvas push the rod tip for as long as they are held. The slider under them (`push_gain`, 0 to 10) sets the push in N and can be moved during the run. Hold a button rather than clicking it: a quick click can reach the model for a single solver step and then has no visible effect. At the default 1 N a push of 0.1-0.3 s is recovered. `open_pendulum_sim` sets Stop Time to `inf` and widens the track limit to 100 m, so a run from the editor goes on until Stop is pressed or the rod falls, and the cart can leave the 10 m track drawn in the Multibody Explorer. Such a run logs about 0.3 GB per hour. The saved model keeps the 20 s of the step experiment, and scripted runs keep their own stop time and the 5 m limit. The buttons and the slider change block parameters, so close the model without saving it afterwards.
+While the model runs, the buttons `<< Push left` and `Push right >>` on the canvas push the rod tip for as long as they are held. The slider under them (`push_gain`, 0 to 10) sets the push in N and can be moved during the run. Every press pushes for at least 0.2 s, so a quick click has a visible effect too; a longer press ends when the button is released. At the default 1 N a push of 0.1-0.3 s is recovered. `open_pendulum_sim` sets Stop Time to `inf` and widens the track limit to 100 m, so a run from the editor goes on until Stop is pressed or the rod falls, and the cart can leave the 10 m track drawn in the Multibody Explorer. Such a run logs about 0.3 GB per hour. The saved model keeps the 20 s of the step experiment, and scripted runs keep their own stop time and the 5 m limit. The buttons and the slider change block parameters, so close the model without saving it afterwards.
 
 The 3D view uses Simscape Multibody rather than Simulink 3D Animation. In R2026b the VR Sink blocks no longer run, and the Unreal Engine blocks are supported on Linux only for Debian-based systems.
 

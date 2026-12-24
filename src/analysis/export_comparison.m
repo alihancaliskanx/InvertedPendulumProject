@@ -58,13 +58,16 @@ r = runs(1);
 fig = report_figure();
 tiles = tiledlayout(fig, 2, 1);
 pos_ax = nexttile(tiles);
-plot(pos_ax, r.t, r.pos);
-xline(pos_ax, cfg.reference.step_time, '--', sprintf('%g N force step', cfg.reference.amplitude));
+plot(pos_ax, r.t, r.pos, 'DisplayName', 'Cart position');
+xline(pos_ax, cfg.reference.step_time, '--', sprintf('%g N force step', cfg.reference.amplitude), ...
+    'HandleVisibility', 'off');
 ylabel(pos_ax, 'Cart position (m)');
 angle_ax = nexttile(tiles);
-plot(angle_ax, r.t, r.angle);
+plot(angle_ax, r.t, r.angle, 'DisplayName', 'Rod angle');
 ylabel(angle_ax, 'Rod angle (rad)');
 xlabel(angle_ax, 'Time (s)');
+legend(pos_ax, 'Location', 'best');
+legend(angle_ax, 'Location', 'best');
 grid([pos_ax angle_ax], 'on');
 save_figure(fig, fullfile(out_dir, 'open_loop.png'));
 end

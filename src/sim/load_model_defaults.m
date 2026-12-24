@@ -23,6 +23,11 @@ ok = strcmp(class(value), class(default));
 if ok && name == "dist_signal"
     % The push table grows with the number of pushes.
     ok = size(value, 2) == size(default, 2);
+elseif ok && any(name == ["lut_inner" "lut_outer"])
+    % Any grid size runs, as long as the table matches its breakpoints.
+    ok = isempty(setxor(fieldnames(value), fieldnames(default))) && ...
+        isequal(size(value.table), [numel(value.bp1) numel(value.bp2)]);
+    return
 elseif ok
     ok = isequal(size(value), size(default));
 end
